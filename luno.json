@@ -1,0 +1,124 @@
+{
+  "name": "NodeShells",
+  "version": "1.0.0",
+  "description": "System for fabricating using 3-d printer and saw and dimensional lumber and epoxy",
+  "type": "luno-3d-app",
+  "mainClass": "NodeShells",
+  "entrypoint": {
+    "file": "NodeShells.js",
+    "class": "NodeShells",
+    "method": "run"
+  },
+  "main": [
+    "NodeShellsDocs.js",
+    "kits/ThreeDKit.js",
+    "kits/View3DKit.js",
+    "kits/Materials3DKit.js",
+    "kits/AccuDrawKit.js",
+    "kits/ColorPickerKit.js",
+    "WoodMaterial3D.js",
+    "TrussModel.js",
+    "ArchGenerator.js",
+    "SculptureGenerator.js",
+    "StrutCutter.js",
+    "ShellGenerator.js",
+    "CutTemplateSheet.js",
+    "VisualModes.js",
+    "TrussRenderer.js",
+    "StrutInspector.js",
+    "EpoxyInjectorGun.js",
+    "CinemaFX.js",
+    "CinemaDiskCache.js",
+    "CinemaProps.js",
+    "MorphCaptureStudio.js",
+    "DemoDirector.js",
+    "NodeShells.js"
+  ],
+  "library": [
+    "DomBasics.js",
+    "UITools.js",
+    "ColorUtils.js",
+    "HueRingCP.js",
+    "TriangleCP.js",
+    "ColorPicker.js"
+  ],
+  "lazySlices": {
+    "3d": [
+      "Library/ThreeJSLoader.js",
+      "Library/ModelLoader.js",
+      "Library/Simple3dShapes.js"
+    ],
+    "view3d": [
+      "Library/ViewDepth3D.js",
+      "Library/CameraViewTools.js"
+    ],
+    "materials3d": [
+      "Library/MaterialStudio3D.js",
+      "Library/SelectionOutlineFX.js"
+    ],
+    "cad": [
+      "Library/CadModules.js"
+    ],
+    "manipulator": [
+      "Library/ScenePropKit.js",
+      "Library/AccuDrawManipulator.js"
+    ]
+  },
+  "styles": [
+    "nodeShells.css"
+  ],
+  "files": [
+    "kits/ThreeDKit.js",
+    "kits/View3DKit.js",
+    "kits/Materials3DKit.js",
+    "kits/AccuDrawKit.js",
+    "kits/ColorPickerKit.js",
+    "WoodMaterial3D.js",
+    "TrussModel.js",
+    "ArchGenerator.js",
+    "SculptureGenerator.js",
+    "StrutCutter.js",
+    "ShellGenerator.js",
+    "CutTemplateSheet.js",
+    "VisualModes.js",
+    "TrussRenderer.js",
+    "StrutInspector.js",
+    "EpoxyInjectorGun.js",
+    "CinemaFX.js",
+    "CinemaDiskCache.js",
+    "CinemaProps.js",
+    "MorphCaptureStudio.js",
+    "DemoDirector.js"
+  ],
+  "kits": [
+    "docs",
+    "3d",
+    "view3d",
+    "materials3d",
+    "accudraw",
+    "color-picker"
+  ],
+  "visibilitySets": {
+    "lean": [
+      "NodeShells/luno.json",
+      "NodeShells/NodeShells.js",
+      "NodeShells/WoodMaterial3D.js",
+      "NodeShells/TrussModel.js",
+      "NodeShells/ArchGenerator.js",
+      "NodeShells/SculptureGenerator.js",
+      "NodeShells/StrutCutter.js",
+      "NodeShells/ShellGenerator.js",
+      "NodeShells/CutTemplateSheet.js",
+      "NodeShells/VisualModes.js",
+      "NodeShells/TrussRenderer.js",
+      "NodeShells/StrutInspector.js",
+      "NodeShells/EpoxyInjectorGun.js",
+      "NodeShells/CinemaFX.js",
+      "NodeShells/CinemaDiskCache.js",
+      "NodeShells/CinemaProps.js",
+      "NodeShells/MorphCaptureStudio.js",
+      "NodeShells/DemoDirector.js",
+      "NodeShells/NodeShellsDocs.js"
+    ]
+  }
+}
