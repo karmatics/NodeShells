@@ -1,0 +1,119 @@
+<!-- LLM-CONTEXT: NodeShells Chapter 2 (Materials, 90%-Air Ribbed Shells, Finger-Joint Shear Keys & STEM Lego Hybrids).
+     Includes SVG diagram of 2-part snap-together shell with internal radial standoff ribs, flow channels,
+     bleed vents, and plaster/epoxy-backed Lego Technic port. -->
+
+<div data-block="p_separation">
+  <!-- LLM-BLOCK: 1/2/3-Piece Snap-Together Alignment Shells -->
+  <p class="dr-block-p">
+    Printing a solid plastic connector thick enough to bear structural timber loads wastes filament, takes hours per joint, and suffers from thermoplastic creep over time. NodeShells inverts the design: the 3D-printed shell is <strong>ultra-thin and 90% air</strong> (not even counting the wood beam volume).
+  </p>
+  <p class="dr-block-p">
+    Depending on plastic flexibility and joint complexity, each Form-Shell is exported as <strong>1, 2, or 3 snap-together clamshell parts</strong> with subtle registration lips. They snap loosely around pre-positioned beams—holding the frame's 3D geometry accurately enough while you inject and cure the real structural core inside.
+  </p>
+</div>
+
+<div data-block="p_matrix_scale">
+  <!-- LLM-BLOCK: Multi-Scale Material Matrix Table -->
+  <div style="overflow-x:auto; margin:10px 0;">
+    <table style="width:100%; border-collapse:collapse; font-family:var(--dr-font-sans); font-size:0.9rem; background:var(--dr-surface); border:1px solid var(--dr-border); border-radius:10px; overflow:hidden;">
+      <thead>
+        <tr style="background:var(--dr-surface-2); color:var(--dr-accent); text-align:left;">
+          <th style="padding:10px 12px; border-bottom:1px solid var(--dr-border);">Scale / Domain</th>
+          <th style="padding:10px 12px; border-bottom:1px solid var(--dr-border);">Strut Stock</th>
+          <th style="padding:10px 12px; border-bottom:1px solid var(--dr-border);">Injected Core</th>
+          <th style="padding:10px 12px; border-bottom:1px solid var(--dr-border);">Why It Shines</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td style="padding:10px 12px; border-bottom:1px solid var(--dr-border); font-weight:700;">STEM / Classrooms</td>
+          <td style="padding:10px 12px; border-bottom:1px solid var(--dr-border);">Craft sticks, dowels, balsa wood</td>
+          <td style="padding:10px 12px; border-bottom:1px solid var(--dr-border);"><strong>Plaster of Paris</strong></td>
+          <td style="padding:10px 12px; border-bottom:1px solid var(--dr-border);">Non-toxic, zero fumes, sets in minutes, pennies per bridge</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 12px; border-bottom:1px solid var(--dr-border); font-weight:700;">Furniture &amp; Shop</td>
+          <td style="padding:10px 12px; border-bottom:1px solid var(--dr-border);">1&times;2, 1&times;3, 2&times;2 walnut/oak/pine</td>
+          <td style="padding:10px 12px; border-bottom:1px solid var(--dr-border);"><strong>Epoxy + Sawdust</strong></td>
+          <td style="padding:10px 12px; border-bottom:1px solid var(--dr-border);">Closed-loop sawdust thickener; joint stronger than timber</td>
+        </tr>
+        <tr>
+          <td style="padding:10px 12px; font-weight:700;">Large Outdoor</td>
+          <td style="padding:10px 12px;">Heavy timber, steel/alu tubes</td>
+          <td style="padding:10px 12px;"><strong>Grout / Concrete</strong></td>
+          <td style="padding:10px 12px;">Weatherproof shell acts as permanent formwork armor</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div data-block="p_materials_svg">
+  <!-- LLM-BLOCK: 90%-Air Ribbed Snap Shell & Lego Hybrid Diagram -->
+  <div style="background:var(--dr-surface-2); border:1px solid var(--dr-border); border-radius:12px; padding:16px; margin:8px 0;">
+    <div style="font-family:var(--dr-font-sans); font-size:0.75rem; font-weight:800; letter-spacing:0.1em; text-transform:uppercase; color:var(--dr-accent); margin-bottom:10px;">
+      Internal Standoff Ribs, Flow Channels &amp; Zero-Play Lego Hybrid Port
+    </div>
+    <svg viewBox="0 0 760 245" width="100%" style="display:block; height:auto; max-height:245px; border-radius:8px; background:var(--dr-code-bg);">
+      <!-- Left: Cross-section looking down a sleeve -->
+      <text x="165" y="26" text-anchor="middle" fill="#7dd3fc" font-family="sans-serif" font-size="12.5" font-weight="800">Sleeve Cross-Section (90% Air)</text>
+      <rect x="65" y="42" width="200" height="165" rx="28" fill="rgba(239,68,68,0.12)" stroke="#ef4444" stroke-width="5"/>
+      <!-- Snap-seam parting line -->
+      <line x1="55" y1="124" x2="72" y2="124" stroke="#38bdf8" stroke-width="3"/>
+      <line x1="258" y1="124" x2="275" y2="124" stroke="#38bdf8" stroke-width="3"/>
+      <!-- Internal Standoff Ribs -->
+      <rect x="159" y="45" width="12" height="24" fill="#ef4444"/>
+      <rect x="159" y="180" width="12" height="24" fill="#ef4444"/>
+      <rect x="68" y="118" width="26" height="12" fill="#ef4444"/>
+      <rect x="236" y="118" width="26" height="12" fill="#ef4444"/>
+      <!-- Wood Strut Inside -->
+      <rect x="94" y="69" width="142" height="111" rx="3" fill="#8b5228" stroke="#d9a76a" stroke-width="2"/>
+      <!-- Flow Channels -->
+      <circle cx="96" cy="68" r="10" fill="rgba(245,158,11,0.55)" stroke="#fbbf24" stroke-width="1.5"/>
+      <circle cx="234" cy="68" r="10" fill="rgba(245,158,11,0.55)" stroke="#fbbf24" stroke-width="1.5"/>
+      <circle cx="96" cy="180" r="10" fill="rgba(245,158,11,0.55)" stroke="#fbbf24" stroke-width="1.5"/>
+      <circle cx="234" cy="180" r="10" fill="rgba(245,158,11,0.55)" stroke="#fbbf24" stroke-width="1.5"/>
+      <text x="165" y="129" text-anchor="middle" fill="#fef3c7" font-family="sans-serif" font-size="13" font-weight="700">Wood Strut</text>
+      <text x="165" y="228" text-anchor="middle" fill="#fbbf24" font-family="sans-serif" font-size="11.5" font-weight="700">Ribs locate wood · Corner channels flow epoxy</text>
+
+      <!-- Divider -->
+      <line x1="345" y1="22" x2="345" y2="225" stroke="rgba(255,255,255,0.14)" stroke-dasharray="4 4"/>
+
+      <!-- Right: Lego/Technic + Plaster/Epoxy Hybrid -->
+      <text x="550" y="26" text-anchor="middle" fill="#7ee787" font-family="sans-serif" font-size="12.5" font-weight="800">Off-Grid Lego / Technic Adapter</text>
+      <!-- Arbitrary angle balsa/wood sticks -->
+      <polygon points="385,78 492,102 486,128 378,104" fill="#9c5e31" stroke="#d9a76a" stroke-width="2"/>
+      <polygon points="392,190 492,145 504,168 404,214" fill="#8b5228" stroke="#d9a76a" stroke-width="2"/>
+      <!-- Shell housing -->
+      <path d="M 465,86 L 615,86 L 615,176 L 465,176 Z" fill="rgba(245,158,11,0.28)" stroke="#ef4444" stroke-width="4"/>
+      <!-- Lego Technic / Stud interface on right -->
+      <rect x="615" y="96" width="22" height="70" fill="#e11d48" stroke="#fda4af" stroke-width="2"/>
+      <rect x="637" y="106" width="14" height="16" rx="2" fill="#e11d48" stroke="#fda4af" stroke-width="1.5"/>
+      <rect x="637" y="140" width="14" height="16" rx="2" fill="#e11d48" stroke="#fda4af" stroke-width="1.5"/>
+      <circle cx="626" cy="131" r="6" fill="#0f172a" stroke="#fda4af" stroke-width="1.5"/>
+      <text x="540" y="135" text-anchor="middle" fill="#fde68a" font-family="sans-serif" font-size="11.5" font-weight="800">Plaster / Epoxy Backing</text>
+      <text x="550" y="228" text-anchor="middle" fill="#a7f3d0" font-family="sans-serif" font-size="11.5" font-weight="700">Zero-play Technic mount + arbitrary 3D stick angles</text>
+    </svg>
+  </div>
+</div>
+
+<div data-block="p_ribs_fingers">
+  <!-- LLM-BLOCK: Internal Ribs, Epoxy Flow Channels & Finger-Joint Shear Keys -->
+  <p class="dr-block-p">
+    <strong>Internal Ribs &amp; Flow Channels (Next Kernel Pass):</strong> Rather than relying solely on the sleeve mouth lip, internal longitudinal ribs project inward from the thin shell wall to position each board loosely while creating dedicated <strong>fluid flow channels</strong>. Injecting <strong>epoxy thickened with the exact sawdust harvested from cutting the struts</strong> fills every channel cleanly while pinholes at the upper sleeve collars bleed trapped air.
+  </p>
+  <p class="dr-block-p">
+    <strong>Grooved / Finger-Joint Saw Cuts:</strong> Simple saw kerfs or finger-like grooves cut near each beam tip—even with <code>1–2 mm</code> of loose gap between wood faces—let cured epoxy cast directly into interlocking <strong>mechanical shear keys</strong>. Pull-out strength scales parametrically simply by adjusting sleeve length and epoxy jacket thickness so failure always occurs in the wood strut rather than the corner.
+  </p>
+</div>
+
+<div data-block="sidebar_lego_hybrid">
+  <!-- LLM-BLOCK: STEM Lego + Plaster/Epoxy Hybrid Nodes -->
+  <p class="dr-block-p">
+    <strong>Breaking Lego Free from the 90&deg; Grid:</strong> For STEM kits and rapid mechanical prototyping, any port on a NodeShells hub can terminate in a <strong>3D-printed Lego stud or Technic pin/axle socket</strong> backed directly by injected plaster or epoxy.
+  </p>
+  <ul class="dr-content-list dr-list-unordered">
+    <li class="dr-content-list-item">Eliminates plastic flex and rattle—the cured plaster/epoxy rigidifies the printed socket with <strong>zero play</strong>.</li>
+    <li class="dr-content-list-item">Lets kids and engineers bridge arbitrary 3D balsa or timber angles directly onto standard Lego motors, gears, and wheels.</li>
+  </ul>
+</div>

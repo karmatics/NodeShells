@@ -1,0 +1,43 @@
+<!-- LLM-CONTEXT: NodeShells Chapter 1 (Geometry Kernel: Voronoi Cutting, SDF Surface Nets & Cut Templates).
+     Covers why traditional B-spline / NURBS rectangular UV patches break at N-way star intersections,
+     and documents TrussModel.js, StrutCutter.js, ShellGenerator.js, and CutTemplateSheet.js. -->
+
+<div data-block="p_nway_problem">
+  <!-- LLM-BLOCK: Why N-Way Non-Orthogonal Nodes Break Classical B-Spline CAD -->
+  <p class="dr-block-p">
+    In classical B-spline and NURBS surface modeling, surfaces are built from rectangular <em>(u, v)</em> parameter patches. Whenever three, four, or eight beams converge at arbitrary non-orthogonal 3D angles, their fillets collide at irregular <strong>N-sided star junctions</strong>—forcing brittle triangular patch splits, pinched curvature, and manual trimming failures.
+  </p>
+  <p class="dr-block-p">
+    NodeShells sidesteps the UV-patch topology trap completely by evaluating an <strong>implicit Signed Distance Field (SDF)</strong> blended with a smooth Log-Sum-Exp minimum, extracting a clean quad/triangle mesh via <strong>block-sparse Surface Nets</strong>, relaxing vertices with <strong>Taubin smoothing + exact SDF re-projection</strong>, and polishing analytical vertex normals for mirror-smooth industrial-design fillets.
+  </p>
+</div>
+
+<div data-block="p_cutter_pipeline">
+  <!-- LLM-BLOCK: TrussModel & StrutCutter Exact Polyhedron Solver -->
+  <p class="dr-block-p">
+    <strong>1. Frame &amp; Overhang Graph (<code>TrussModel.js</code>):</strong> Builds deterministic orthonormal strut frames <code>(ux, uy, uz)</code> with arbitrary axial roll angles and computes exact pass-through overhangs so every board penetrates cleanly into the junction before trimming. Parametric generators include <code>SculptureGenerator.js</code> (Spiral Horn, Lotus Canopy) and <code>ArchGenerator.js</code> (equal-arc-length inverted catenary arch).
+  </p>
+  <p class="dr-block-p">
+    <strong>2. Planar Voronoi Cutting (<code>StrutCutter.js</code>):</strong> Clips each 3D rectangular strut box as an exact convex polyhedron against symmetric bisecting half-spaces offset by half the target epoxy gap. Includes <strong>saw-angle constraints</strong> (<code>arbitrary</code>, <code>parallel-wide</code>, <code>parallel-either</code>), per-end <strong>cut budgets</strong> (1, 2, 3, or unlimited), a <strong>Pass-2 gap tightener</strong> that reclaims dead air left by 1-cut boards, and <strong><code>bluntSharpTips()</code></strong> to chamfer fragile needle edges.
+  </p>
+</div>
+
+<div data-block="p_shell_pipeline">
+  <!-- LLM-BLOCK: ShellGenerator SDF Mesher & 1:1 Cut Templates -->
+  <p class="dr-block-p">
+    <strong>3. Sculpted Form-Shell &amp; Manifold STL (<code>ShellGenerator.js</code>):</strong> Wraps a sleek core and tapered rectangular sleeves around the converged lumber—scaling epoxy allowance smoothly per board heaviness—clips each sleeve mouth cleanly at the wood perimeter (<code>0.25 mm</code> slip clearance), offsets an inner wall inward by <code>wallThickness</code>, stitches the rim loops, repairs bow-tie vertices and non-manifold edges, verifies positive signed volume, and exports a millimeter-scaled <strong>binary <code>.stl</code></strong> alongside a matched-topology hollow epoxy core for volume dosing (<code>mL</code>).
+  </p>
+  <p class="dr-block-p">
+    <strong>4. 1:1 Wrap-Around Paper Templates (<code>CutTemplateSheet.js</code>):</strong> Unfolds all four longitudinal faces of every clipped strut polyhedron into an exact millimeter <code>.svg</code> strip with corner fold marks, tape tab, miter/bevel readouts, and a <code>50 mm</code> print calibration ruler.
+  </p>
+</div>
+
+<div data-block="sidebar_kernel_map">
+  <!-- LLM-BLOCK: Verified Geometry Module Map for LLM Agents -->
+  <ul class="dr-content-list dr-list-unordered">
+    <li class="dr-content-list-item"><code>TrussModel.js</code> — Pure-math node/strut graph, stock profiles (<code>2x2</code>, <code>1x3</code>, <code>1x2</code>, <code>lath</code>), spherical angle editing.</li>
+    <li class="dr-content-list-item"><code>StrutCutter.js</code> — <code>clipPolyhedron()</code>, <code>computeEndCutPlanes()</code>, <code>computeAllCuts()</code>, <code>bluntSharpTips()</code>, <code>computeHubSpec()</code>.</li>
+    <li class="dr-content-list-item"><code>ShellGenerator.js</code> — <code>_evalOuterSDF()</code>, <code>_extractSurfaceNetsSparse()</code>, <code>_smoothAndProject()</code>, <code>_clipBullnoseWoodSocket()</code>, <code>buildBinarySTL()</code>.</li>
+    <li class="dr-content-list-item"><code>CutTemplateSheet.js</code> — <code>unfoldStrut()</code> &amp; <code>buildSheetSVG()</code> for 100%-scale shop printing.</li>
+  </ul>
+</div>

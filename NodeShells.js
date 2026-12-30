@@ -136,125 +136,126 @@ class NodeShells {
             seed: 42071
           };
         }
+
   async run(env) {
-        if (this.rootElement) this.destroy();
-        if (typeof DomBasics !== 'undefined' && DomBasics.run) DomBasics.run();
-        this.env = env || { container: document.getElementById('app-container') || document.body };
-        this.meta = this.env.meta || { name: 'NodeShells' };
-        const parent = this.env.container;
-        parent.innerHTML = '';
+    if (this.rootElement) this.destroy();
+    if (typeof DomBasics !== 'undefined' && DomBasics.run) DomBasics.run();
+    this.env = env || { container: document.getElementById('app-container') || document.body };
+    this.meta = this.env.meta || { name: 'NodeShells' };
+    const parent = this.env.container;
+    parent.innerHTML = '';
 
-        this._stageBtn = makeElement('button', { className: 'app-btn active', onclick: () => this.switchView('stage') }, '✨ Stage');
-        this._demoTopBtn = makeElement('button', {
-          className: 'app-btn',
-          title: 'Run seamless talk-over demo',
-          style: { borderColor: '#f59e0b', background: '#451a03', color: '#fde68a' },
-          onclick: () => this.startDemo()
-        }, '🎬 Demo');
-        this._morphTopBtn = makeElement('button', {
-          className: 'app-btn',
-          title: 'Capture high-res offline Morph flipbook + .webm video!',
-          style: { borderColor: '#c084fc', background: '#3b0764', color: '#f5d0fe' },
-          onclick: () => this.morphStudio && this.morphStudio.openConfigDialog()
-        }, '🎞️ Morph');
-        this._shellTopBtn = makeElement('button', {
-          className: 'app-btn active',
-          onclick: () => {
-            const turningOn = this.state.displayMode === 'off' || !this.state.showShell;
-            if (turningOn) this.setDisplayMode(this._lastActiveDisplayMode || 'full');
-            else this.setDisplayMode('off');
-          }
-        }, '💎 Shell: ON');
-        this._bakeTopBtn = makeElement('button', {
-          className: 'app-btn',
-          title: 'Bake Ultra-Smooth 140³ shells (Key B)',
-          style: { borderColor: '#6e40c9', background: '#2e1065', color: '#e9d5ff' },
-          onclick: () => this.bakeUltraSmoothShells(140)
-        }, '✨ Smooth');
-        this._cutTopBtn = makeElement('button', {
-          className: 'app-btn active',
-          onclick: () => {
-            this.state.cutEnabled = !this.state.cutEnabled;
-            this._cutTopBtn.classList.toggle('active', this.state.cutEnabled);
-            this._cutTopBtn.textContent = this.state.cutEnabled ? '🪚 Cut: ON' : '🪵 Uncut';
-            if (this._cutCb) this._cutCb.checked = this.state.cutEnabled;
-            this.renderModel({ fitCamera: false });
-          }
-        }, '🪚 Cut: ON');
-        const shotBtn = makeElement('button', { className: 'app-btn', title: 'Hide UI & grid for clean screenshots (Esc to restore)', onclick: () => this.toggleCleanShot() }, '📸 Shot');
-        const tplBtn = makeElement('button', { className: 'app-btn', onclick: () => this.openCutTemplates() }, '📐 SVG');
-        const stlBtn = makeElement('button', { className: 'app-btn', onclick: () => this.exportShellSTL(0) }, '⬇️ STL');
-        const randBtn = makeElement('button', { className: 'app-btn', onclick: () => this.randomize() }, '🎲 Rand');
-        const inspBtn = makeElement('button', { className: 'app-btn', onclick: () => this.inspector && this.inspector.open() }, '🔧 Tweak');
-        const ctrlBtn = makeElement('button', { className: 'app-btn', onclick: () => this._openControlsDialog() }, '🎛️ Controls');
-        this._docsBtn = makeElement('button', { className: 'app-btn', onclick: () => this.switchView('docs') }, '📖 Docs');
-
-        this._topBar = makeElement('div', { className: 'app-topbar' }, [
-          makeElement('div', { className: 'app-brand' }, ['NodeShells', makeElement('span', { className: 'app-badge' }, '💎 Studio')]),
-          makeElement('div', { className: 'app-nav' }, [this._demoTopBtn, this._morphTopBtn, this._stageBtn, this._shellTopBtn, this._bakeTopBtn, this._cutTopBtn, shotBtn, tplBtn, stlBtn, randBtn, inspBtn, ctrlBtn, this._docsBtn])
-        ]);
-
-        this._stagePane = makeElement('div', { className: 'app-pane' });
-        this._docsPane = makeElement('div', { className: 'app-pane app-pane-docs' });
-        this._motionPill = makeElement('button', {
-          className: 'ns-motion-pill',
-          title: 'Click (or grab view / Esc) to stop camera motion',
-          onclick: () => this._view3d?.flickWobble?.stop({ bake: true })
-        }, '');
-        this._restoreUiPill = makeElement('button', {
-          style: {
-            position: 'fixed', top: '12px', right: '14px', zIndex: '999999', display: 'none',
-            padding: '6px 12px', borderRadius: '999px', border: '1px solid rgba(255,255,255,0.22)',
-            background: 'rgba(13,17,23,0.72)', color: '#e6edf3', cursor: 'pointer', fontSize: '12px',
-            fontWeight: '600', backdropFilter: 'blur(6px)'
-          },
-          onclick: () => this.toggleCleanShot(false)
-        }, '↩ Show UI (Esc)');
-
-        const quickBar = this._buildQuickSettingsBar();
-        const modeBar = this._buildVisualModeBar();
-        const stageChildren = [this._stagePane, this._docsPane, this._motionPill];
-        if (quickBar) stageChildren.push(quickBar);
-        if (modeBar) stageChildren.push(modeBar);
-
-        this.rootElement = makeElement('div', { className: 'app-shell' }, [
-          this._topBar,
-          makeElement('div', { className: 'app-stage' }, stageChildren),
-          this._restoreUiPill
-        ]);
-        parent.appendChild(this.rootElement);
-
-        const presetKeys = Object.keys(typeof VisualModes !== 'undefined' ? VisualModes.PRESETS : {});
-        const onKey = (e) => {
-          if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) return;
-          if (e.key === 'Escape' && this._cleanShotActive) { this.toggleCleanShot(false); return; }
-          if (e.key === 'Escape' && this.demo && this.demo.active) { this.demo.stop(); return; }
-          const k = e.key.toLowerCase();
-          if (k >= '1' && k <= '8' && presetKeys[parseInt(k, 10) - 1]) { this.applyVisualPreset(presetKeys[parseInt(k, 10) - 1]); return; }
-          if (k === 'b') this.bakeUltraSmoothShells(140);
-          else if (k === 'w') { this.state.shellWire = !this.state.shellWire; this._syncModeBarHighlight(); this.renderModel({ fitCamera: false, keepBaked: !!this._ultraBakedShells }); }
-          else if (k === 'n') { this.state.showNormals = !this.state.showNormals; this._syncModeBarHighlight(); this.renderModel({ fitCamera: false, keepBaked: !!this._ultraBakedShells }); }
-          else if (k === 's') { this.state.turntable = !this.state.turntable; if (this.app?.controls) { this.app.controls.autoRotate = this.state.turntable; this.app.controls.autoRotateSpeed = 1.5; } this._syncModeBarHighlight(); }
-          else if (k === 'g') { this.state.showGrid = !this.state.showGrid; if (this._gridHelper) this._gridHelper.visible = this.state.showGrid && !this._cleanShotActive; }
-          else if (k === 'r') this.applyCameraShot('hero');
-        };
-        window.addEventListener('keydown', onKey);
-        this._cleanupFns.push(() => window.removeEventListener('keydown', onKey));
-
-        if (typeof StrutInspector !== 'undefined') this.inspector = new StrutInspector(this);
-        if (typeof DemoDirector !== 'undefined') this.demo = new DemoDirector(this);
-        if (typeof MorphCaptureStudio !== 'undefined') this.morphStudio = new MorphCaptureStudio(this);
-
-        await this._init3D();
-        this._syncBakeButtons();
-        this._syncQuickControls();
-        if (!this.env.hideUi) {
-          this._openControlsDialog();
-          if (this.inspector) this.inspector.open(0);
-        }
-        globalThis._activeNodeShells = this;
-        return this;
+    this._stageBtn = makeElement('button', { className: 'app-btn active', onclick: () => this.switchView('stage') }, '✨ Stage');
+    this._demoTopBtn = makeElement('button', {
+      className: 'app-btn',
+      title: 'Run live interactive talk-over demo',
+      style: { borderColor: '#f59e0b', background: '#451a03', color: '#fde68a' },
+      onclick: () => this.startDemo()
+    }, '🎬 Demo');
+    this._morphTopBtn = makeElement('button', {
+      className: 'app-btn',
+      title: 'Open Video Maker — render a Fast Draft Movie (~15s), upgrade to HD, replay, or save .webm!',
+      style: { borderColor: '#c084fc', background: '#3b0764', color: '#f5d0fe' },
+      onclick: () => this.morphStudio && this.morphStudio.openConfigDialog()
+    }, '🎥 Video');
+    this._shellTopBtn = makeElement('button', {
+      className: 'app-btn active',
+      onclick: () => {
+        const turningOn = this.state.displayMode === 'off' || !this.state.showShell;
+        if (turningOn) this.setDisplayMode(this._lastActiveDisplayMode || 'full');
+        else this.setDisplayMode('off');
       }
+    }, '💎 Shell: ON');
+    this._bakeTopBtn = makeElement('button', {
+      className: 'app-btn',
+      title: 'Bake Ultra-Smooth 140³ shells (Key B)',
+      style: { borderColor: '#6e40c9', background: '#2e1065', color: '#e9d5ff' },
+      onclick: () => this.bakeUltraSmoothShells(140)
+    }, '✨ Smooth');
+    this._cutTopBtn = makeElement('button', {
+      className: 'app-btn active',
+      onclick: () => {
+        this.state.cutEnabled = !this.state.cutEnabled;
+        this._cutTopBtn.classList.toggle('active', this.state.cutEnabled);
+        this._cutTopBtn.textContent = this.state.cutEnabled ? '🪚 Cut: ON' : '🪵 Uncut';
+        if (this._cutCb) this._cutCb.checked = this.state.cutEnabled;
+        this.renderModel({ fitCamera: false });
+      }
+    }, '🪚 Cut: ON');
+    const shotBtn = makeElement('button', { className: 'app-btn', title: 'Hide UI & grid for clean screenshots (Esc to restore)', onclick: () => this.toggleCleanShot() }, '📸 Shot');
+    const tplBtn = makeElement('button', { className: 'app-btn', onclick: () => this.openCutTemplates() }, '📐 SVG');
+    const stlBtn = makeElement('button', { className: 'app-btn', onclick: () => this.exportShellSTL(0) }, '⬇️ STL');
+    const randBtn = makeElement('button', { className: 'app-btn', onclick: () => this.randomize() }, '🎲 Rand');
+    const inspBtn = makeElement('button', { className: 'app-btn', onclick: () => this.inspector && this.inspector.open() }, '🔧 Tweak');
+    const ctrlBtn = makeElement('button', { className: 'app-btn', onclick: () => this._openControlsDialog() }, '🎛️ Controls');
+    this._docsBtn = makeElement('button', { className: 'app-btn', onclick: () => this.switchView('docs') }, '📖 Docs');
+
+    this._topBar = makeElement('div', { className: 'app-topbar' }, [
+      makeElement('div', { className: 'app-brand' }, ['NodeShells', makeElement('span', { className: 'app-badge' }, '💎 Studio')]),
+      makeElement('div', { className: 'app-nav' }, [this._demoTopBtn, this._morphTopBtn, this._stageBtn, this._shellTopBtn, this._bakeTopBtn, this._cutTopBtn, shotBtn, tplBtn, stlBtn, randBtn, inspBtn, ctrlBtn, this._docsBtn])
+    ]);
+
+    this._stagePane = makeElement('div', { className: 'app-pane' });
+    this._docsPane = makeElement('div', { className: 'app-pane app-pane-docs' });
+    this._motionPill = makeElement('button', {
+      className: 'ns-motion-pill',
+      title: 'Click (or grab view / Esc) to stop camera motion',
+      onclick: () => this._view3d?.flickWobble?.stop({ bake: true })
+    }, '');
+    this._restoreUiPill = makeElement('button', {
+      style: {
+        position: 'fixed', top: '12px', right: '14px', zIndex: '999999', display: 'none',
+        padding: '6px 12px', borderRadius: '999px', border: '1px solid rgba(255,255,255,0.22)',
+        background: 'rgba(13,17,23,0.72)', color: '#e6edf3', cursor: 'pointer', fontSize: '12px',
+        fontWeight: '600', backdropFilter: 'blur(6px)'
+      },
+      onclick: () => this.toggleCleanShot(false)
+    }, '↩ Show UI (Esc)');
+
+    const quickBar = this._buildQuickSettingsBar();
+    const modeBar = this._buildVisualModeBar();
+    const stageChildren = [this._stagePane, this._docsPane, this._motionPill];
+    if (quickBar) stageChildren.push(quickBar);
+    if (modeBar) stageChildren.push(modeBar);
+
+    this.rootElement = makeElement('div', { className: 'app-shell' }, [
+      this._topBar,
+      makeElement('div', { className: 'app-stage' }, stageChildren),
+      this._restoreUiPill
+    ]);
+    parent.appendChild(this.rootElement);
+
+    const presetKeys = Object.keys(typeof VisualModes !== 'undefined' ? VisualModes.PRESETS : {});
+    const onKey = (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.key === 'Escape' && this._cleanShotActive) { this.toggleCleanShot(false); return; }
+      if (e.key === 'Escape' && this.demo && this.demo.active) { this.demo.stop(); return; }
+      const k = e.key.toLowerCase();
+      if (k >= '1' && k <= '8' && presetKeys[parseInt(k, 10) - 1]) { this.applyVisualPreset(presetKeys[parseInt(k, 10) - 1]); return; }
+      if (k === 'b') this.bakeUltraSmoothShells(140);
+      else if (k === 'w') { this.state.shellWire = !this.state.shellWire; this._syncModeBarHighlight(); this.renderModel({ fitCamera: false, keepBaked: !!this._ultraBakedShells }); }
+      else if (k === 'n') { this.state.showNormals = !this.state.showNormals; this._syncModeBarHighlight(); this.renderModel({ fitCamera: false, keepBaked: !!this._ultraBakedShells }); }
+      else if (k === 's') { this.state.turntable = !this.state.turntable; if (this.app?.controls) { this.app.controls.autoRotate = this.state.turntable; this.app.controls.autoRotateSpeed = 1.5; } this._syncModeBarHighlight(); }
+      else if (k === 'g') { this.state.showGrid = !this.state.showGrid; if (this._gridHelper) this._gridHelper.visible = this.state.showGrid && !this._cleanShotActive; }
+      else if (k === 'r') this.applyCameraShot('hero');
+    };
+    window.addEventListener('keydown', onKey);
+    this._cleanupFns.push(() => window.removeEventListener('keydown', onKey));
+
+    if (typeof StrutInspector !== 'undefined') this.inspector = new StrutInspector(this);
+    if (typeof DemoDirector !== 'undefined') this.demo = new DemoDirector(this);
+    if (typeof MorphCaptureStudio !== 'undefined') this.morphStudio = new MorphCaptureStudio(this);
+
+    await this._init3D();
+    this._syncBakeButtons();
+    this._syncQuickControls();
+    if (!this.env.hideUi) {
+      this._openControlsDialog();
+      if (this.inspector) this.inspector.open(0);
+    }
+    globalThis._activeNodeShells = this;
+    return this;
+  }
   async _init3D() {
         if (typeof ThreeDKit !== 'undefined') {
           this.app = await ThreeDKit.mountInto(this._stagePane, {
@@ -1362,6 +1363,7 @@ class NodeShells {
           this._syncQuickControls();
           this._refreshControlsStatus();
         }
+
   async switchView(viewName) {
     this.activeView = viewName;
     const isDocs = viewName === 'docs';
@@ -1374,15 +1376,71 @@ class NodeShells {
       this.inspector.dialog.element.style.display = isDocs ? 'none' : 'flex';
     }
     if (this.app) this.app.isPaused = isDocs;
+    if (typeof NodeShellsDocEmbedComponent !== 'undefined') {
+      NodeShellsDocEmbedComponent.setAllPaused(!isDocs);
+    }
+    if (isDocs) {
+      this._docsPane.classList.add('theme-dark');
+      document.body.classList.add('theme-dark');
+    } else {
+      document.body.classList.remove('theme-dark');
+    }
     if (isDocs && !this.reader) {
       if (typeof LunoLoader !== 'undefined' && LunoLoader.ensureDocsLoaded) await LunoLoader.ensureDocsLoaded();
+      if (typeof NodeShellsDocs !== 'undefined' && NodeShellsDocs.hydrateHtmlTemplates) {
+        await NodeShellsDocs.hydrateHtmlTemplates();
+      }
       if (typeof DocumentReader !== 'undefined' && typeof NodeShellsDocs !== 'undefined') {
-        this.reader = new DocumentReader({ container: this._docsPane, embedded: true, brandTitle: 'NodeShells Docs', brandIcon: '📖', dossierId: 'NodeShells', pages: [{ id: 'overview', title: '📖 NodeShells', docClass: () => globalThis.NodeShellsDocs }] });
+        const pages = NodeShellsDocs.getPagesConfig
+          ? NodeShellsDocs.getPagesConfig()
+          : [{ id: 'overview', title: '0. 📖 NodeShells', docClass: () => globalThis.NodeShellsDocs }];
+
+        this.reader = new DocumentReader({
+          container: this._docsPane,
+          embedded: true,
+          defaultTheme: 'dark',
+          brandTitle: 'NodeShells Docs',
+          brandIcon: '📖',
+          dossierId: 'NodeShells',
+          pages
+        });
         await this.reader.init();
+
+        // Inject 1-click Chapter Strip right below the embedded reader nav bar
+        if (!this._docsChapterStrip && this.reader.progressTrack) {
+          const strip = makeElement('div', { className: 'ns-docs-chapter-strip' });
+          const pills = {};
+          const syncPills = () => {
+            const cur = this.reader?.currentPageId;
+            for (const [id, btn] of Object.entries(pills)) {
+              btn.classList.toggle('active', id === cur);
+            }
+          };
+          pages.forEach((p) => {
+            const b = makeElement('button', {
+              className: 'ns-docs-ch-pill',
+              onclick: () => {
+                this.reader.switchPage(p.id, false);
+                this._docsPane.scrollTo({ top: 0, behavior: 'smooth' });
+                syncPills();
+              }
+            }, p.title);
+            pills[p.id] = b;
+            strip.appendChild(b);
+          });
+          this._docsChapterStrip = strip;
+          this._syncDocChapterPills = syncPills;
+          const origSwitch = this.reader.switchPage.bind(this.reader);
+          this.reader.switchPage = (pageId, updateUrl = true) => {
+            origSwitch(pageId, updateUrl);
+            syncPills();
+          };
+          this.reader.progressTrack.insertAdjacentElement('afterend', strip);
+          syncPills();
+        }
       }
     }
   }
-
   getLunoAppInfo() {
     return {
       name: 'NodeShells',

@@ -314,82 +314,88 @@ class CinemaProps {
     return TrussModel.generateTetrahedralTruss({ seed: 2026, nodeCount: 7 });
   }
 
-  static computeCutPlungeFrame(THREE, chunk, bladeRadius = 0.056, arborRadius = 0.010, cameraDir = null) {
-      const n = new THREE.Vector3(chunk.normal.x, chunk.normal.y, chunk.normal.z).normalize();
-      const off = chunk.offset;
+  static computeCutPlungeFrame(THREE, chunk, bladeRadius = 0.068, arborRadius = 0.011, cameraDir = null) {
+    const n = new THREE.Vector3(chunk.normal.x, chunk.normal.y, chunk.normal.z).normalize();
+    const off = chunk.offset;
 
-      // Collect vertices of the waste wedge lying right on the cut plane
-      const facePts = [];
-      for (const f of (chunk.poly || [])) {
-        for (const v of (f.verts || [])) {
-          const dist = v.x * n.x + v.y * n.y + v.z * n.z - off;
-          if (Math.abs(dist) < 0.0012) {
-            facePts.push(new THREE.Vector3(v.x, v.y, v.z));
-          }
+    const facePts = [];
+    for (const f of (chunk.poly || [])) {
+      for (const v of (f.verts || [])) {
+        const dist = v.x * n.x + v.y * n.y + v.z * n.z - off;
+        if (Math.abs(dist) < 0.0012) {
+          facePts.push(new THREE.Vector3(v.x, v.y, v.z));
         }
       }
-
-      const center = new THREE.Vector3();
-      if (facePts.length > 0) {
-        for (const p of facePts) center.add(p);
-        center.divideScalar(facePts.length);
-      } else {
-        center.set(chunk.centroid.x, chunk.centroid.y, chunk.centroid.z);
-      }
-
-      // Build orthonormal basis (t1, t2) spanning the cut plane
-      const ref = Math.abs(n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
-      const t1 = new THREE.Vector3().crossVectors(ref, n).normalize();
-      const t2 = new THREE.Vector3().crossVectors(n, t1).normalize();
-
-      // Choose plunge axis inside the cut plane that:
-      //   1) Slices across the THIN dimension cleanly, AND
-      //   2) Approaches LATERALLY (perpendicular to cameraDir), NEVER out of the viewer's face!
-      const camVec = cameraDir ? cameraDir.clone().normalize() : new THREE.Vector3(0.3, 0.15, 0.94).normalize();
-      let bestDir = t1.clone();
-      let bestHalfThin = 0.015;
-      let bestScore = -Infinity;
-
-      for (let a = 0; a < 24; a++) {
-        const ang = (a / 24) * Math.PI * 2;
-        const cand = t1.clone().multiplyScalar(Math.cos(ang)).addScaledVector(t2, Math.sin(ang)).normalize();
-        let minP = Infinity, maxP = -Infinity;
-        for (const p of facePts) {
-          const pr = p.clone().sub(center).dot(cand);
-          if (pr < minP) minP = pr;
-          if (pr > maxP) maxP = pr;
-        }
-        const halfSpan = facePts.length >= 2 ? (maxP - minP) * 0.5 : 0.015;
-        // Strongly penalize plunging toward OR directly away from camera (want lateral side/top entry!)
-        const camAlign = Math.abs(cand.dot(camVec));
-        const lateralScore = 1.0 - camAlign;
-        const upBonus = Math.max(-0.2, cand.y) * 0.45; // Prefer coming gently from upper-side, not from floor
-        const thinBonus = Math.max(0, 0.04 - halfSpan) * 28.0;
-        const score = lateralScore * 2.4 + thinBonus + upBonus;
-        if (score > bestScore) {
-          bestScore = score;
-          bestDir = cand;
-          bestHalfThin = halfSpan;
-        }
-      }
-
-      if (!isFinite(bestHalfThin)) bestHalfThin = 0.015;
-      const minSafeOff = bestHalfThin + arborRadius + 0.007;
-      const maxReachOff = Math.max(minSafeOff, bladeRadius - bestHalfThin - 0.004);
-      const cutCenterDist = Math.min(minSafeOff, maxReachOff + 0.002);
-      const waitDist = bestHalfThin + bladeRadius + 0.036;
-
-      return {
-        faceCenter: center,
-        normal: n,
-        plungeDir: bestDir,
-        halfThin: bestHalfThin,
-        cutCenterDist,
-        waitDist,
-        facePts
-      };
     }
 
+    const center = new THREE.Vector3();
+    if (facePts.length > 0) {
+      for (const p of facePts) center.add(p);
+      center.divideScalar(facePts.length);
+    } else {
+      center.set(chunk.centroid.x, chunk.centroid.y, chunk.centroid.z);
+    }
+
+    const ref = Math.abs(n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    const t1 = new THREE.Vector3().crossVectors(ref, n).normalize();
+    const t2 = new THREE.Vector3().crossVectors(n, t1).normalize();
+
+    const camVec = cameraDir ? cameraDir.clone().normalize() : new THREE.Vector3(0.3, 0.15, 0.94).normalize();
+    let bestDir = t1.clone();
+    let bestHalfSpan = 0.015;
+    let bestScore = -Infinity;
+
+    for (let a = 0; a < 24; a++) {
+      const ang = (a / 24) * Math.PI * 2;
+      const cand = t1.clone().multiplyScalar(Math.cos(ang)).addScaledVector(t2, Math.sin(ang)).normalize();
+      let minP = Infinity, maxP = -Infinity;
+      for (const p of facePts) {
+        const pr = p.clone().sub(center).dot(cand);
+        if (pr < minP) minP = pr;
+        if (pr > maxP) maxP = pr;
+      }
+      const halfSpan = facePts.length >= 2 ? (maxP - minP) * 0.5 : 0.015;
+      const camAlign = Math.abs(cand.dot(camVec));
+      const lateralScore = 1.0 - camAlign;
+      const upBonus = Math.max(-0.2, cand.y) * 0.45;
+      const thinBonus = Math.max(0, 0.045 - halfSpan) * 26.0;
+      const score = lateralScore * 2.4 + thinBonus + upBonus;
+      if (score > bestScore) {
+        bestScore = score;
+        bestDir = cand;
+        bestHalfSpan = halfSpan;
+      }
+    }
+
+    if (!isFinite(bestHalfSpan)) bestHalfSpan = 0.015;
+    // Cross-sweep tangent inside cut plane perpendicular to plungeDir so blade sweeps cleanly across wide cuts!
+    const sweepTan = new THREE.Vector3().crossVectors(n, bestDir).normalize();
+    let minT = Infinity, maxT = -Infinity;
+    for (const p of facePts) {
+      const pt = p.clone().sub(center).dot(sweepTan);
+      if (pt < minT) minT = pt;
+      if (pt > maxT) maxT = pt;
+    }
+    const halfCross = facePts.length >= 2 ? (maxT - minT) * 0.5 : 0.015;
+
+    // Keep arbor strictly outside the near wood edge (`bestHalfSpan + arborRadius + 0.006`), while blade rim cuts ALL the way past the far edge!
+    const minSafeArborDist = bestHalfSpan + arborRadius + 0.006;
+    const fullThroughNeeded = bladeRadius - bestHalfSpan - 0.004;
+    const cutCenterDist = Math.max(minSafeArborDist, Math.min(minSafeArborDist + 0.004, fullThroughNeeded));
+    const waitDist = bestHalfSpan + bladeRadius + 0.032;
+
+    return {
+      faceCenter: center,
+      normal: n,
+      plungeDir: bestDir,
+      sweepTan,
+      halfThin: bestHalfSpan,
+      halfCross,
+      cutCenterDist,
+      waitDist,
+      facePts
+    };
+  }
   static computeSafeSawCamera(THREE, focusPos, strutOutDir, chunks = [], preferredDir = null) {
       const sDir = strutOutDir.clone().normalize();
       const pref = (preferredDir ? preferredDir.clone() : new THREE.Vector3(0.35, 0.16, 0.92)).normalize();
@@ -460,6 +466,147 @@ class CinemaProps {
       line.visible = false;
       return line;
     }
+
+  static buildFingerJointGroup(THREE, model, opts = {}) {
+    const grp = new THREE.Group();
+    grp.name = 'SharedFingerJointStruts';
+    if (typeof StrutCutter === 'undefined') return grp;
+
+    const stubLen = opts.stubLen !== undefined ? opts.stubLen : 0.24;
+    const nodeIdx = opts.nodeIdx !== undefined ? opts.nodeIdx : 0;
+
+    for (const s of model.struts) {
+      const isEndA = s.a === nodeIdx;
+      const isEndB = s.b === nodeIdx;
+      if (!isEndA && !isEndB) continue;
+      const endKey = isEndA ? 'a' : 'b';
+      const nodePt = model.nodes[nodeIdx];
+      const uOut = isEndA ? s.dir : { x: -s.dir.x, y: -s.dir.y, z: -s.dir.z };
+
+      const seed = [((s.id * 1.73 + 0.41) % 7.3), ((s.id * 2.39 + 0.83) % 5.9), ((s.id * 0.97 + 0.27) % 6.1)];
+      const mat = typeof WoodMaterial3D !== 'undefined'
+        ? WoodMaterial3D.create(THREE, {
+            preset: opts.woodPreset || 'walnut',
+            profileId: s.profileId,
+            grainAxis: 'z',
+            scaleRef: 0.12,
+            boardSeed: seed,
+            lightness: opts.woodLightness || 1.34
+          })
+        : new THREE.MeshStandardMaterial({ color: 0xa67642, roughness: 0.62 });
+
+      const strutGrp = new THREE.Group();
+      const xf = TrussRenderer._strutTransform(THREE, s, null);
+      strutGrp.position.copy(xf.pos);
+      strutGrp.quaternion.copy(xf.quat);
+
+      const eDir = new THREE.Vector3(uOut.x, uOut.y, uOut.z).normalize();
+      strutGrp.userData = { strutId: s.id, basePos: xf.pos.clone(), explodeDir: eDir };
+
+      const planes = StrutCutter.computeEndCutPlanes(model, s, endKey, {
+        gap: 0.0014,
+        angleMode: 'arbitrary',
+        maxCutsPolicy: 'unlimited',
+        tightenGaps: true,
+        hubMode: 'shell-first',
+        hubBackStop: true,
+        hubBackTuck: 0.55,
+        hubSpherePad: 0.002
+      });
+
+      const uncutBox = StrutCutter.createStrutBoxPolyhedron(s);
+      const farOff = (nodePt.x * uOut.x + nodePt.y * uOut.y + nodePt.z * uOut.z) + stubLen;
+      const baseStub = StrutCutter.clipPolyhedron(uncutBox, uOut, farOff, { isCut: false, tag: 'stubCap' });
+
+      let miteredStub = baseStub;
+      for (const vp of planes) {
+        miteredStub = StrutCutter.clipPolyhedron(miteredStub, vp.normal, vp.offset, { isCut: true, tag: isEndA ? 'cutA' : 'cutB' });
+      }
+
+      let minZ = Infinity, maxCutZ = -Infinity;
+      for (const f of miteredStub) {
+        for (const v of (f.verts || [])) {
+          const lz = (v.x - nodePt.x) * uOut.x + (v.y - nodePt.y) * uOut.y + (v.z - nodePt.z) * uOut.z;
+          if (lz < minZ) minZ = lz;
+          if (f.isCut && lz > maxCutZ) maxCutZ = lz;
+        }
+      }
+      if (!isFinite(minZ)) minZ = 0;
+      if (!isFinite(maxCutZ)) maxCutZ = minZ + 0.014;
+
+      const zSlotBottom = Math.max(minZ + 0.018, maxCutZ + 0.012);
+      const zFingerBase = zSlotBottom + 0.001;
+      const shaftBackN = { x: -uOut.x, y: -uOut.y, z: -uOut.z };
+      const nDotBack = nodePt.x * shaftBackN.x + nodePt.y * shaftBackN.y + nodePt.z * shaftBackN.z;
+      const nDotFwd = nodePt.x * uOut.x + nodePt.y * uOut.y + nodePt.z * uOut.z;
+
+      const k1Start = zFingerBase + 0.009;
+      const k2Start = zFingerBase + 0.021;
+      const shaftSegs = [
+        [zFingerBase, k1Start],
+        [k1Start + 0.0022, k2Start],
+        [k2Start + 0.0022, stubLen]
+      ];
+      for (const [z0, z1] of shaftSegs) {
+        let segPoly = StrutCutter.clipPolyhedron(baseStub, shaftBackN, nDotBack - z0, { isCut: true, tag: 'kerfWall' });
+        segPoly = StrutCutter.clipPolyhedron(segPoly, uOut, nDotFwd + z1, { isCut: true, tag: 'kerfWall' });
+        if (segPoly && segPoly.length >= 4) {
+          const sGeo = StrutCutter.polyhedronToBufferGeometry(THREE, segPoly, s);
+          const sMesh = new THREE.Mesh(sGeo, mat);
+          sMesh.castShadow = true;
+          strutGrp.add(sMesh);
+        }
+      }
+
+      const neckStrut = Object.assign({}, s, {
+        w: s.w * 0.84,
+        h: s.h * 0.84,
+        startPt: { x: nodePt.x + uOut.x * (k1Start - 0.001), y: nodePt.y + uOut.y * (k1Start - 0.001), z: nodePt.z + uOut.z * (k1Start - 0.001) },
+        endPt:   { x: nodePt.x + uOut.x * (k2Start + 0.003), y: nodePt.y + uOut.y * (k2Start + 0.003), z: nodePt.z + uOut.z * (k2Start + 0.003) }
+      });
+      const neckGeo = StrutCutter.polyhedronToBufferGeometry(THREE, StrutCutter.createStrutBoxPolyhedron(neckStrut), s);
+      const neckMesh = new THREE.Mesh(neckGeo, mat);
+      neckMesh.castShadow = true;
+      strutGrp.add(neckMesh);
+
+      const sliceWide = s.w >= s.h;
+      const spanAxis = sliceWide ? s.frame.ux : s.frame.uy;
+      const spanDim = sliceWide ? s.w : s.h;
+      const fingerCount = spanDim < 0.025 ? 3 : 5;
+      const slotKerf = Math.min(0.0018, spanDim / (fingerCount * 4.0));
+      const slicePitch = spanDim / fingerCount;
+      const toothThick = Math.max(0.0020, slicePitch - slotKerf);
+      const phase = s.id % 2;
+
+      const slabPosN = spanAxis;
+      const slabNegN = { x: -spanAxis.x, y: -spanAxis.y, z: -spanAxis.z };
+      const nDotSpan = nodePt.x * spanAxis.x + nodePt.y * spanAxis.y + nodePt.z * spanAxis.z;
+
+      for (let fi = 0; fi < fingerCount; fi++) {
+        const isProtrudingTooth = ((fi + phase) % 2) === 0;
+        const centerOffset = -spanDim * 0.5 + (fi + 0.5) * slicePitch;
+        const halfT = toothThick * 0.5;
+
+        let fPoly = StrutCutter.clipPolyhedron(miteredStub, slabPosN, nDotSpan + centerOffset + halfT, { isCut: true, tag: 'fingerSide' });
+        fPoly = StrutCutter.clipPolyhedron(fPoly, slabNegN, -(nDotSpan + centerOffset - halfT), { isCut: true, tag: 'fingerSide' });
+        fPoly = StrutCutter.clipPolyhedron(fPoly, uOut, nDotFwd + zFingerBase + 0.0005, { isCut: false, tag: 'fingerJoin' });
+
+        if (!isProtrudingTooth) {
+          fPoly = StrutCutter.clipPolyhedron(fPoly, shaftBackN, nDotBack - zSlotBottom, { isCut: true, tag: isEndA ? 'cutA' : 'cutB' });
+        }
+
+        if (fPoly && fPoly.length >= 4 && StrutCutter.computePolyhedronVolume(fPoly) > 1e-9) {
+          const fGeo = StrutCutter.polyhedronToBufferGeometry(THREE, fPoly, s);
+          const fMesh = new THREE.Mesh(fGeo, mat);
+          fMesh.castShadow = true;
+          strutGrp.add(fMesh);
+        }
+      }
+
+      grp.add(strutGrp);
+    }
+    return grp;
+  }
 }
 
 globalThis.CinemaProps = CinemaProps;

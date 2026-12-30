@@ -512,6 +512,95 @@ class CinemaFX {
 
     return { shellMat, epoxyMat, epoxyInnerMat };
   }
+
+  static createSmokySunglassesMaterial(THREE, opts = {}) {
+    const MatCls = THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial;
+    const opacity = opts.opacity !== undefined ? opts.opacity : 0.50;
+    const clipPlanes = opts.clippingPlanes || [];
+    const mat = new MatCls({
+      color: new THREE.Color(opts.color || '#07090e'),
+      emissive: new THREE.Color(0x000000),
+      emissiveIntensity: 0.0,
+      roughness: 0.035,
+      metalness: 0.0,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.02,
+      ior: 1.52,
+      reflectivity: 1.0,
+      envMapIntensity: 1.75,
+      transparent: true,
+      opacity,
+      depthWrite: false,
+      side: opts.isCutaway ? THREE.DoubleSide : THREE.FrontSide,
+      clippingPlanes: clipPlanes
+    });
+    mat.customProgramCacheKey = () => 'nodeshells-smoky-sunglasses-v1';
+    mat.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <dithering_fragment>', `
+          vec3 sV = normalize(vViewPosition);
+          vec3 sN = normalize(normal);
+          float ndv = abs(dot(sN, sV));
+          float fres = pow(1.0 - ndv, 3.0);
+          // Clean neutral-density sunglasses tint with crisp rim highlight (keeps internal sticks super legible!)
+          gl_FragColor.rgb += vec3(0.75, 0.84, 0.95) * fres * 0.42;
+          gl_FragColor.a = clamp(${opacity.toFixed(2)} * (0.86 + fres * 0.55), 0.34, 0.84);
+          #include <dithering_fragment>
+        `);
+    };
+    return mat;
+  }
+
+  static createAmberBlueGlowPair(THREE, opts = {}) {
+    const MatCls = THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial;
+    const clipPlanes = opts.clippingPlanes || [];
+    const shellOp = opts.shellOpacity !== undefined ? opts.shellOpacity : 0.44;
+    const shellMat = new MatCls({
+      color: new THREE.Color('#38bdf8'),
+      emissive: new THREE.Color('#0284c7'),
+      emissiveIntensity: 0.24,
+      roughness: 0.06,
+      metalness: 0.0,
+      clearcoat: 0.95,
+      clearcoatRoughness: 0.04,
+      envMapIntensity: 1.8,
+      transparent: true,
+      opacity: shellOp,
+      depthWrite: false,
+      side: opts.isCutaway ? THREE.DoubleSide : THREE.FrontSide,
+      clippingPlanes: clipPlanes
+    });
+    shellMat.customProgramCacheKey = () => 'nodeshells-amberblue-shell-v1';
+    shellMat.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <dithering_fragment>', `
+          vec3 abV = normalize(vViewPosition);
+          vec3 abN = normalize(normal);
+          float ndv = abs(dot(abN, abV));
+          float fres = pow(1.0 - ndv, 2.0);
+          gl_FragColor.rgb = mix(vec3(0.05, 0.42, 0.72), vec3(0.58, 0.96, 1.0), fres);
+          gl_FragColor.a = clamp(0.09 + fres * 0.76, 0.06, 0.88);
+          #include <dithering_fragment>
+        `);
+    };
+
+    const epoxyMat = new MatCls({
+      color: new THREE.Color('#fbbf24'),
+      emissive: new THREE.Color('#d97706'),
+      emissiveIntensity: 0.88,
+      roughness: 0.14,
+      metalness: 0.0,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      transparent: opts.epoxyOpacity !== undefined && opts.epoxyOpacity < 0.99,
+      opacity: opts.epoxyOpacity !== undefined ? opts.epoxyOpacity : 0.96,
+      depthWrite: (opts.epoxyOpacity === undefined || opts.epoxyOpacity >= 0.95),
+      side: opts.isCutaway ? THREE.DoubleSide : THREE.FrontSide,
+      clippingPlanes: clipPlanes
+    });
+
+    return { shellMat, epoxyMat };
+  }
 }
 
 globalThis.CinemaFX = CinemaFX;
