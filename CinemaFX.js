@@ -4,10 +4,11 @@
  * Swirling 3D Plasma Flame Shader, Studio Cinema Light Rig, and Strut-Avoiding
  * Coherent Camera Choreography for NodeShells.
  */
+
 class CinemaFX {
   // Rich, lickable blown-glass / Sugar-Rush jewel colors (no muddy yellow!)
   static CANDY_PALETTE = [
-    { id: 'ruby',      label: 'Cherry Ruby',    hex: '#e11d48', glow: 0.86 },
+    { id: 'ruby',      label: 'Cherry Ruby',    hex: '#c4121f', glow: 0.86 },
     { id: 'tangerine', label: 'Blood Orange',   hex: '#f94d16', glow: 0.88 },
     { id: 'mint',      label: 'Apple Emerald',  hex: '#10b981', glow: 0.84 },
     { id: 'bondi',     label: 'Bondi Cyan',     hex: '#06b6d4', glow: 0.90 },
@@ -26,6 +27,35 @@ class CinemaFX {
     const c0 = new THREE.Color(pal[i0].hex);
     const c1 = new THREE.Color(pal[i1].hex);
     return c0.lerp(c1, s);
+  }
+
+  /**
+   * Solid, pure, rich glossy resin/lacquer PBR material tuned specifically for
+   * Three.js ACESFilmicToneMapping + venice_sunset_1k.hdr environment reflections.
+   * No translucent epoxy bleed-through, no emissive glow, no fake softbox ribbons.
+   */
+  static createRichGlossMaterial(THREE, opts = {}) {
+    const MatCls = THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial;
+    const col = opts.color ? new THREE.Color(opts.color) : new THREE.Color('#c4121f');
+    const clipPlanes = opts.clippingPlanes || [];
+
+    return new MatCls({
+      color: col.clone(),
+      emissive: new THREE.Color(0x000000),
+      emissiveIntensity: 0.0,
+      roughness: opts.roughness !== undefined ? opts.roughness : 0.14,
+      metalness: opts.metalness !== undefined ? opts.metalness : 0.0,
+      clearcoat: opts.clearcoat !== undefined ? opts.clearcoat : 0.65,
+      clearcoatRoughness: opts.clearcoatRoughness !== undefined ? opts.clearcoatRoughness : 0.09,
+      ior: opts.ior !== undefined ? opts.ior : 1.49,
+      reflectivity: opts.reflectivity !== undefined ? opts.reflectivity : 0.62,
+      envMapIntensity: opts.envMapIntensity !== undefined ? opts.envMapIntensity : 1.05,
+      transparent: false,
+      opacity: 1.0,
+      depthWrite: true,
+      side: opts.isCutaway ? THREE.DoubleSide : THREE.FrontSide,
+      clippingPlanes: clipPlanes
+    });
   }
 
   /**
@@ -95,12 +125,10 @@ class CinemaFX {
           float glossMask = (1.0 - clamp(uMatteMix, 0.0, 1.0)) * (1.0 - clamp(uFrostedMix * 0.78, 0.0, 0.85));
           float candyAmt = (1.0 - clamp(uMatteMix, 0.0, 1.0)) * (1.0 - clamp(uClearGlass, 0.0, 1.0));
 
-          // 1. Juicy Beer-Lambert candy subsurface depth (bright syrupy core + rich saturated jewel edge)
           float innerScatter = pow(ndv, 1.15) * 0.50 * uCandyGlow * (1.0 - uFrostedMix * 0.35);
           vec3 syrupyTint = mix(uCandyColor, vec3(1.0, 0.96, 0.95), 0.58);
           vec3 gelRim = syrupyTint * fres * (0.62 * uCandyGlow);
 
-          // 2. Dual Analytical Studio Softbox Specular Ribbons (makes curved sleeves & fillets look wet & lickable!)
           vec3 cgR = reflect(-cgV, cgN);
           vec3 keyLightDir = normalize(vec3(0.45, 0.78, 0.44));
           vec3 rimLightDir = normalize(vec3(-0.68, 0.36, 0.64));
@@ -113,18 +141,12 @@ class CinemaFX {
                             + syrupyTint * underGlint) * glossMask * (0.55 + 0.45 * uCandyGlow);
           vec3 wetGrazing = vec3(1.0, 0.99, 0.98) * pow(1.0 - ndv, 5.2) * (0.55 * uCandyGlow) * glossMask;
 
-          // 3. Soft frosted PETG milky scatter
           vec3 frostGlow = mix(uCandyColor, vec3(0.92, 0.95, 1.0), 0.62) * (0.20 + 0.32 * fres) * clamp(uFrostedMix, 0.0, 1.0);
-
-          // 4. Soft stealth rim when in matte obsidian mode
           vec3 stealthRim = vec3(0.55, 0.66, 0.82) * pow(1.0 - ndv, 3.0) * 0.26 * clamp(uMatteMix, 0.0, 1.0);
-
-          // 5. Crystal-clear glass Fresnel rim (for Nixie-tube vacuum envelope)
           vec3 glassRim = mix(vec3(0.76, 0.90, 1.0), vec3(1.0, 0.65, 0.45), 0.35) * pow(1.0 - ndv, 2.0) * 0.80 * clamp(uClearGlass, 0.0, 1.0);
 
           gl_FragColor.rgb += (uCandyColor * innerScatter + gelRim) * candyAmt + wetSpecular + wetGrazing + frostGlow + stealthRim + glassRim;
 
-          // Deep jewel saturation around curved boundaries
           vec3 deepCandy = gl_FragColor.rgb * (0.60 + 0.72 * uCandyColor);
           gl_FragColor.rgb = mix(gl_FragColor.rgb, deepCandy, fres * 0.34 * candyAmt * (1.0 - uFrostedMix * 0.7));
           gl_FragColor.a = mix(gl_FragColor.a, clamp(0.06 + pow(1.0 - ndv, 1.85) * 0.76, 0.05, 0.86), clamp(uClearGlass, 0.0, 1.0));
@@ -164,17 +186,18 @@ class CinemaFX {
   }
 
   /**
-   * Adds a subtle 3-point jewelry/product studio accent light rig around `focusPos`
-   * so curved candy-gel fillets, bevel cuts, and walnut grain gleam from every angle.
+   * Adds a subtle 3-point jewelry/product studio accent light rig around `focusPos`.
+   * Pass `{ intensityScale: 0.28 }` when letting Venice Sunset HDR drive reflections.
    */
-  static installCinemaLightRig(THREE, scene, focusPos = null) {
+  static installCinemaLightRig(THREE, scene, focusPos = null, opts = {}) {
     if (!THREE || !scene) return { group: null, update() {}, dispose() {} };
     const grp = new THREE.Group();
     grp.name = 'CinemaStudioLightRig';
+    const scale = opts.intensityScale !== undefined ? opts.intensityScale : 1.0;
 
-    const keyLight = new THREE.PointLight(0xfff5e8, 1.15, 2.2, 1.5);
-    const rimLight = new THREE.PointLight(0xcceeff, 0.95, 2.2, 1.5);
-    const underFill = new THREE.PointLight(0xffd6c2, 0.55, 1.8, 1.6);
+    const keyLight = new THREE.PointLight(0xfff5e8, 1.15 * scale, 2.2, 1.5);
+    const rimLight = new THREE.PointLight(0xcceeff, 0.95 * scale, 2.2, 1.5);
+    const underFill = new THREE.PointLight(0xffd6c2, 0.55 * scale, 1.8, 1.6);
     grp.add(keyLight, rimLight, underFill);
     scene.add(grp);
 
@@ -193,22 +216,16 @@ class CinemaFX {
     return { group: grp, keyLight, rimLight, underFill, update, dispose };
   }
 
-  /**
-   * Strut-Avoiding, Elevation-Safe Coherent Hero Camera Solver:
-   *   - Gently shows the sculptural underbelly without EVER dipping straight underneath.
-   *   - Smoothly steers around every outgoing strut vector so sticks NEVER poke into the viewer's face.
-   */
   static evalSmartHeroCamera(THREE, heroPos, baseDir, strutDirs = [], dist = 0.29, theta = 0, opts = {}) {
     const ampX = opts.ampX !== undefined ? opts.ampX : 0.46;
     const ampY = opts.ampY !== undefined ? opts.ampY : 0.18;
-    const minY = opts.minY !== undefined ? opts.minY : -0.22; // Never straight underbelly!
+    const minY = opts.minY !== undefined ? opts.minY : -0.22;
     const maxY = opts.maxY !== undefined ? opts.maxY : 0.34;
     const minFloorY = opts.minFloorY !== undefined ? opts.minFloorY : 0.065;
-    const avoidCos = opts.avoidCos !== undefined ? opts.avoidCos : 0.72; // ~44 deg clearance cone from any stick!
+    const avoidCos = opts.avoidCos !== undefined ? opts.avoidCos : 0.72;
 
     const upWorld = new THREE.Vector3(0, 1, 0);
     const V0 = (baseDir ? baseDir.clone() : new THREE.Vector3(0.35, -0.10, 0.92)).normalize();
-    // Clamp base elevation so even the center of the swirl stays flattering
     V0.y = Math.max(minY + 0.04, Math.min(maxY - 0.04, V0.y));
     V0.normalize();
 
@@ -217,7 +234,6 @@ class CinemaFX {
     right.normalize();
     const camUp = new THREE.Vector3().crossVectors(V0, right).normalize();
 
-    // Smooth elliptical / figure-8 swirl that lovingly showcases both upper curves & flattering underbelly
     const horizWave = Math.sin(theta) * ampX;
     const vertWave = Math.sin(theta * 2.0 + 0.45) * ampY * 0.62 + Math.cos(theta) * ampY * 0.38;
 
@@ -226,7 +242,6 @@ class CinemaFX {
       .addScaledVector(camUp, vertWave)
       .normalize();
 
-    // C² smooth repulsion away from every outgoing stick so nothing pokes in your face
     if (strutDirs && strutDirs.length) {
       for (let pass = 0; pass < 2; pass++) {
         for (let i = 0; i < strutDirs.length; i++) {
@@ -244,7 +259,6 @@ class CinemaFX {
       }
     }
 
-    // Re-clamp elevation gently after repulsion so we never duck straight under
     if (dir.y < minY || dir.y > maxY) {
       const clampedY = Math.max(minY, Math.min(maxY, dir.y));
       const hLen = Math.hypot(dir.x, dir.z) || 1;
@@ -257,12 +271,6 @@ class CinemaFX {
     return { pos, target: heroPos.clone(), camDir: dir };
   }
 
-  /**
-   * 3D Swirling Volumetric-Style Plasma Flame inside the connector cavity!
-   * Supports smooth blending between:
-   *   - nixieMix = 0: White-Hot / Electric-Cyan-Magenta Christmas-Light Core
-   *   - nixieMix = 1: Deep Nixie Neon-Orange -> Crimson-Orange -> Peach-White Flame (NO yellow!)
-   */
   static createPlasmaFlameMaterial(THREE, opts = {}) {
     const intensity = opts.intensity !== undefined ? opts.intensity : 1.0;
     const nixieMix = opts.nixieMix !== undefined ? opts.nixieMix : 1.0;
@@ -366,9 +374,6 @@ class CinemaFX {
     return mat;
   }
 
-  /**
-   * Soft optical glow strictly from the internal plasma cavity — no outside sparks!
-   */
   static compositeSelectiveBloom(renderer, scene, camera, glCanvas, outCtx, outW, outH, glowStrength = 1.0, hideForGlowPass = []) {
     if (glowStrength <= 0.01 || !renderer || !scene || !camera) return;
 
@@ -408,6 +413,103 @@ class CinemaFX {
       scene.fog = prevFog;
       for (const o of restoreVis) o.visible = true;
     }
+  }
+
+  static createDoubleLayerCandyMaterials(THREE, opts = {}) {
+    const MatCls = THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial;
+    const shellHex = opts.shellColor || '#d91636';
+    const shellCol = new THREE.Color(shellHex);
+    const shellOpacity = opts.shellOpacity !== undefined ? opts.shellOpacity : 0.56;
+    const epoxyHex = opts.epoxyColor || '#c96a16';
+    const epoxyBaseCol = new THREE.Color(epoxyHex);
+    const epoxyCol = epoxyBaseCol.clone().lerp(shellCol.clone().multiplyScalar(0.55), opts.epoxyTintMix !== undefined ? opts.epoxyTintMix : 0.22);
+    const clipPlanes = opts.clippingPlanes || [];
+
+    const shellMat = new MatCls({
+      color: shellCol.clone(),
+      emissive: new THREE.Color(0x000000),
+      emissiveIntensity: 0.0,
+      roughness: 0.028,
+      metalness: 0.02,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.014,
+      ior: 1.60,
+      reflectivity: 1.0,
+      envMapIntensity: 2.45,
+      transparent: true,
+      opacity: shellOpacity,
+      depthWrite: false,
+      side: opts.isCutaway ? THREE.DoubleSide : THREE.FrontSide,
+      clippingPlanes: clipPlanes
+    });
+
+    const uniforms = {
+      uGlazeColor: { value: shellCol.clone() },
+      uBaseAlpha: { value: shellOpacity }
+    };
+    shellMat.userData.glazeUniforms = uniforms;
+    shellMat.customProgramCacheKey = () => 'nodeshells-double-candy-glaze-v1';
+    shellMat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `
+          #include <common>
+          uniform vec3 uGlazeColor;
+          uniform float uBaseAlpha;
+        `)
+        .replace('#include <dithering_fragment>', `
+          vec3 gV = normalize(vViewPosition);
+          vec3 gN = normalize(normal);
+          float ndv = abs(dot(gN, gV));
+          float fres = pow(1.0 - ndv, 2.4);
+
+          vec3 deepEdge = gl_FragColor.rgb * (0.48 + 0.62 * uGlazeColor);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, deepEdge, fres * 0.58);
+
+          vec3 gR = reflect(-gV, gN);
+          vec3 keyL = normalize(vec3(0.42, 0.80, 0.43));
+          vec3 rimL = normalize(vec3(-0.68, 0.38, 0.62));
+          float spec1 = smoothstep(0.88, 0.992, dot(gR, keyL));
+          float spec2 = smoothstep(0.84, 0.985, dot(gR, rimL));
+          float sharpRim = pow(1.0 - ndv, 5.5) * 0.42;
+          gl_FragColor.rgb += vec3(1.0, 0.99, 0.98) * (spec1 * 0.78 + spec2 * 0.44 + sharpRim);
+
+          gl_FragColor.a = clamp(mix(uBaseAlpha * 0.72, min(0.92, uBaseAlpha + 0.34), fres), 0.12, 0.94);
+          #include <dithering_fragment>
+        `);
+    };
+
+    const epoxyMat = new MatCls({
+      color: epoxyCol.clone(),
+      emissive: new THREE.Color(0x000000),
+      emissiveIntensity: 0.0,
+      roughness: 0.065,
+      metalness: 0.02,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.028,
+      ior: 1.54,
+      reflectivity: 1.0,
+      envMapIntensity: 2.10,
+      transparent: false,
+      opacity: 1.0,
+      depthWrite: true,
+      side: opts.isCutaway ? THREE.DoubleSide : THREE.FrontSide,
+      clippingPlanes: clipPlanes
+    });
+
+    const epoxyInnerMat = new MatCls({
+      color: epoxyCol.clone().multiplyScalar(0.55),
+      emissive: new THREE.Color(0x000000),
+      emissiveIntensity: 0.0,
+      roughness: 0.28,
+      metalness: 0.0,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.22,
+      side: opts.isCutaway ? THREE.DoubleSide : THREE.FrontSide,
+      clippingPlanes: clipPlanes
+    });
+
+    return { shellMat, epoxyMat, epoxyInnerMat };
   }
 }
 

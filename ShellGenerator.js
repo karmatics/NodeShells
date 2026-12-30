@@ -13,327 +13,370 @@ class ShellGenerator {
   }
 
   static _buildNodeSleeves(model, nodeIdx, opts = {}) {
-        const P = model.nodes[nodeIdx];
-        const inc = model.nodeStruts[nodeIdx] || [];
-        const wall = opts.wallThickness !== undefined ? opts.wallThickness : 0.0018;
-        const epoxySpace = opts.epoxyJacket !== undefined ? opts.epoxyJacket : 0.0075;
-        const hubFlare = opts.hubFlare !== undefined ? opts.hubFlare : 0.38;
-        const baseSleeveLen = opts.sleeveLen !== undefined ? opts.sleeveLen : 0.048;
-        const blendR = opts.blendR !== undefined ? opts.blendR : 0.013;
-        const hubMorph = opts.hubMorph !== undefined ? Math.max(0, Math.min(1, opts.hubMorph)) : 0.0;
-        const cutItemsById = opts.cutItemsById || null;
-        const minWoodCollar = opts.sleeveCollar !== undefined ? Math.max(0, opts.sleeveCollar) : 0.0025;
+          const P = model.nodes[nodeIdx];
+          const inc = model.nodeStruts[nodeIdx] || [];
+          const wall = opts.wallThickness !== undefined ? opts.wallThickness : 0.0018;
+          const epoxySpace = opts.epoxyJacket !== undefined ? opts.epoxyJacket : 0.0075;
+          const hubFlare = opts.hubFlare !== undefined ? opts.hubFlare : 0.38;
+          const baseSleeveLen = opts.sleeveLen !== undefined ? opts.sleeveLen : 0.048;
+          const blendR = opts.blendR !== undefined ? opts.blendR : 0.013;
+          const hubMorph = opts.hubMorph !== undefined ? Math.max(0, Math.min(1, opts.hubMorph)) : 0.0;
+          const cutItemsById = opts.cutItemsById || null;
+          const minWoodCollar = opts.sleeveCollar !== undefined ? Math.max(0, opts.sleeveCollar) : 0.0025;
+          const smoothContinuous = !!opts.smoothContinuous;
 
-        const spec = (typeof StrutCutter !== 'undefined' && StrutCutter.computeHubSpec)
-          ? StrutCutter.computeHubSpec(model, nodeIdx, opts)
-          : {
-              hubMode: 'shell-first', hubMorph, maxDiag: 0.025, maxWideHalf: 0.020, woodMaxR: 0.028,
-              hubSphereR: 0, centerOffset: { x: 0, y: 0, z: 0 }, backDir: null, backPlaneDist: null,
-              meanDir: null, clusterLen: 0, rHub: epoxySpace + wall
-            };
+          const smoothstep01 = (x) => {
+            const t = x < 0 ? 0 : (x > 1 ? 1 : x);
+            return t * t * (3 - 2 * t);
+          };
 
-        const rHub = epoxySpace + wall;
-        const epoxyTip = Math.max(0.0010, epoxySpace * (1 - Math.max(0, Math.min(0.80, hubFlare))));
-        const rArc = epoxyTip + wall;
-        const isWoodWrap = spec.hubMode === 'wood-wrap';
-        const isShellFirst = spec.hubMode === 'shell-first';
-        const isSphereMorph = spec.hubMode === 'sphere-morph';
-        const tightHub = isWoodWrap || isShellFirst || isSphereMorph;
-        let hubSphereR = (isWoodWrap || isShellFirst) ? 0 : spec.hubSphereR;
-        const kBack = Math.max(0.012, blendR * 1.4);
-        const outerBackDist = (!tightHub && spec.backDir && spec.backPlaneDist !== null)
-          ? (spec.backPlaneDist + rHub + kBack * 0.25)
-          : null;
+          const spec = (typeof StrutCutter !== 'undefined' && StrutCutter.computeHubSpec)
+            ? StrutCutter.computeHubSpec(model, nodeIdx, opts)
+            : {
+                hubMode: 'shell-first', hubMorph, maxDiag: 0.025, maxWideHalf: 0.020, woodMaxR: 0.028,
+                hubSphereR: 0, centerOffset: { x: 0, y: 0, z: 0 }, backDir: null, backPlaneDist: null,
+                meanDir: null, clusterLen: 0, rHub: epoxySpace + wall
+              };
 
-        // Pass 1: Collect exact per-sleeve profiles, cut extents, and hub-zone wood vertices
-        const rearWoodPts = [];
-        const hubVerifyPts = [];
-        let maxHubCutSphereReqR = 0;
+          const rHub = epoxySpace + wall;
+          const epoxyTip = Math.max(0.0010, epoxySpace * (1 - Math.max(0, Math.min(0.80, hubFlare))));
+          const rArc = epoxyTip + wall;
+          const isWoodWrap = spec.hubMode === 'wood-wrap';
+          const isShellFirst = spec.hubMode === 'shell-first';
+          const isSphereMorph = spec.hubMode === 'sphere-morph';
+          const tightHub = isWoodWrap || isShellFirst || isSphereMorph;
+          let hubSphereR = (isWoodWrap || isShellFirst) ? 0 : spec.hubSphereR;
+          const kBack = Math.max(0.012, blendR * 1.4);
+          const outerBackDist = (!tightHub && spec.backDir && spec.backPlaneDist !== null)
+            ? (spec.backPlaneDist + rHub + kBack * 0.25)
+            : null;
 
-        const prelim = inc.map((entry, idx) => {
-          const s = entry.strut;
-          const uOut = entry.outDir;
-          const ux = s.frame.ux;
-          const uy = s.frame.uy;
-          const hw = s.w * 0.5;
-          const hh = s.h * 0.5;
-          const wideHalf = Math.max(hw, hh);
-          const thinHalf = Math.min(hw, hh);
-          const maxCross = Math.max(s.w, s.h);
-          const minCross = Math.min(s.w, s.h);
-          const isSlender = minCross <= 0.010 || maxCross <= 0.024;
+          // Pass 1: Collect per-sleeve profiles with C1 continuous sizeScale (zero binary isSlender jump!)
+          const rearWoodPts = [];
+          const hubVerifyPts = [];
+          let maxHubCutSphereReqR = 0;
 
-          const sizeScale = isSlender
-            ? Math.max(0.46, Math.min(0.60, maxCross / 0.036))
-            : Math.max(0.76, Math.min(1.0, maxCross / 0.038));
+          const prelim = inc.map((entry, idx) => {
+            const s = entry.strut;
+            const uOut = entry.outDir;
+            const ux = s.frame.ux;
+            const uy = s.frame.uy;
+            const hw = s.w * 0.5;
+            const hh = s.h * 0.5;
+            const wideHalf = Math.max(hw, hh);
+            const thinHalf = Math.min(hw, hh);
+            const maxCross = Math.max(s.w, s.h);
+            const minCross = Math.min(s.w, s.h);
 
-          const slEpoxyHub = Math.max(0.0022, epoxySpace * sizeScale);
-          const slEpoxyTip = Math.max(0.0010, slEpoxyHub * (1 - Math.max(0, Math.min(0.78, hubFlare))));
-          const slRHub = wall + slEpoxyHub;
-          const slRArc = wall + slEpoxyTip;
+            // Continuous C1 ramp from slender craft stick (~6-20mm) to heavy 2x2/1x3 (~38-64mm)
+            const crossMetric = (maxCross - 0.016) / 0.026;
+            const thinMetric = (minCross - 0.006) / 0.014;
+            const heaviness = smoothstep01(
+              Math.max(0, Math.min(1, crossMetric)) * 0.65 +
+              Math.max(0, Math.min(1, thinMetric)) * 0.35
+            );
+            const isSlender = heaviness < 0.25;
+            const sizeScale = 0.50 + 0.50 * heaviness;
 
-          const cutItem = cutItemsById ? cutItemsById.get(s.id) : null;
-          const endTag = entry.end === 'a' ? 'cutA' : 'cutB';
-          let maxCutZ = -Infinity;
-          let minWoodZ = Infinity;
+            const slEpoxyHub = Math.max(0.0022, epoxySpace * sizeScale);
+            const slEpoxyTip = Math.max(0.0010, slEpoxyHub * (1 - Math.max(0, Math.min(0.78, hubFlare))));
+            const slRHub = wall + slEpoxyHub;
+            const slRArc = wall + slEpoxyTip;
 
-          if (cutItem && cutItem.jointPoly) {
-            const seen = new Set();
-            for (let fi = 0; fi < cutItem.jointPoly.length; fi++) {
-              const f = cutItem.jointPoly[fi];
-              if (!f.verts) continue;
-              const isThisEndCut = !!(f.isCut && f.tag === endTag);
-              for (let vi = 0; vi < f.verts.length; vi++) {
-                const v = f.verts[vi];
-                const qx = v.x - P.x, qy = v.y - P.y, qz = v.z - P.z;
-                const lz = qx * uOut.x + qy * uOut.y + qz * uOut.z;
-                if (lz < minWoodZ) minWoodZ = lz;
-                if (isThisEndCut && lz > maxCutZ) maxCutZ = lz;
+            const cutItem = cutItemsById ? cutItemsById.get(s.id) : null;
+            const endTag = entry.end === 'a' ? 'cutA' : 'cutB';
+            let maxCutZ = -Infinity;
+            let minWoodZ = Infinity;
 
-                const radialR = Math.hypot(qx, qy, qz);
-                if (isThisEndCut || lz <= 0.012) {
-                  const reqR = radialR + wall + Math.max(0.0016, slEpoxyHub * 0.45);
+            if (!smoothContinuous && cutItem && cutItem.jointPoly) {
+              const seen = new Set();
+              for (let fi = 0; fi < cutItem.jointPoly.length; fi++) {
+                const f = cutItem.jointPoly[fi];
+                if (!f.verts) continue;
+                const isThisEndCut = !!(f.isCut && f.tag === endTag);
+                for (let vi = 0; vi < f.verts.length; vi++) {
+                  const v = f.verts[vi];
+                  const qx = v.x - P.x, qy = v.y - P.y, qz = v.z - P.z;
+                  const lz = qx * uOut.x + qy * uOut.y + qz * uOut.z;
+                  if (lz < minWoodZ) minWoodZ = lz;
+                  if (isThisEndCut && lz > maxCutZ) maxCutZ = lz;
+
+                  const radialR = Math.hypot(qx, qy, qz);
+                  if (isThisEndCut || lz <= 0.012) {
+                    const reqR = radialR + wall + Math.max(0.0016, slEpoxyHub * 0.45);
+                    if (reqR > maxHubCutSphereReqR) maxHubCutSphereReqR = reqR;
+                  }
+
+                  const vKey = `${Math.round(qx * 2000)}_${Math.round(qy * 2000)}_${Math.round(qz * 2000)}`;
+                  if (!seen.has(vKey)) {
+                    seen.add(vKey);
+                    if (lz <= 0.007) {
+                      rearWoodPts.push({ x: qx, y: qy, z: qz, pad: wall + Math.max(0.0018, slEpoxyHub * 0.62) });
+                    }
+                    if (lz <= 0.030) {
+                      hubVerifyPts.push({ x: qx, y: qy, z: qz, lz, sleeveIdx: idx, reqDepth: wall + 0.0014 });
+                    }
+                  }
+                }
+              }
+            } else {
+              for (const sx of [-1, 1]) {
+                for (const sy of [-1, 1]) {
+                  const qx = ux.x * (sx * hw) + uy.x * (sy * hh);
+                  const qy = ux.y * (sx * hw) + uy.y * (sy * hh);
+                  const qz = ux.z * (sx * hw) + uy.z * (sy * hh);
+                  rearWoodPts.push({ x: qx, y: qy, z: qz, pad: wall + slEpoxyHub * 0.65 });
+                  const reqR = Math.hypot(qx, qy, qz) + wall + Math.max(0.0016, slEpoxyHub * 0.45);
                   if (reqR > maxHubCutSphereReqR) maxHubCutSphereReqR = reqR;
                 }
-
-                const vKey = `${Math.round(qx * 2000)}_${Math.round(qy * 2000)}_${Math.round(qz * 2000)}`;
-                if (!seen.has(vKey)) {
-                  seen.add(vKey);
-                  if (lz <= 0.007) {
-                    rearWoodPts.push({ x: qx, y: qy, z: qz, pad: wall + Math.max(0.0018, slEpoxyHub * 0.62) });
-                  }
-                  if (lz <= 0.030) {
-                    hubVerifyPts.push({ x: qx, y: qy, z: qz, lz, sleeveIdx: idx, reqDepth: wall + 0.0014 });
-                  }
-                }
               }
             }
-          } else {
-            for (const sx of [-1, 1]) {
-              for (const sy of [-1, 1]) {
-                const qx = ux.x * (sx * hw) + uy.x * (sy * hh);
-                const qy = ux.y * (sx * hw) + uy.y * (sy * hh);
-                const qz = ux.z * (sx * hw) + uy.z * (sy * hh);
-                rearWoodPts.push({ x: qx, y: qy, z: qz, pad: wall + slEpoxyHub * 0.65 });
-                const reqR = Math.hypot(qx, qy, qz) + wall + Math.max(0.0016, slEpoxyHub * 0.45);
-                if (reqR > maxHubCutSphereReqR) maxHubCutSphereReqR = reqR;
-              }
+
+            const maxSafeL = s.centerLength
+              ? Math.min(s.centerLength * 0.45, Math.max(baseSleeveLen * 1.6, 0.135))
+              : Math.max(baseSleeveLen * 1.6, 0.135);
+
+            return {
+              idx, strut: s, uOut, ux, uy,
+              hw, hh, wideHalf, thinHalf, maxCross, minCross, isSlender, heaviness, sizeScale,
+              wall, epoxySpace: slEpoxyHub, epoxyTip: slEpoxyTip,
+              rHub: slRHub, rArc: slRArc,
+              maxSafeL,
+              maxCutZ: isFinite(maxCutZ) ? maxCutZ : null,
+              minWoodZ: isFinite(minWoodZ) ? minWoodZ : 0
+            };
+          });
+
+          if (opts.fixedHubSphereR && opts.fixedHubSphereR > 0) {
+            hubSphereR = Math.max(opts.fixedHubSphereR, maxHubCutSphereReqR + 0.0005);
+          } else if (hubSphereR > 0 && maxHubCutSphereReqR > hubSphereR) {
+            hubSphereR = Math.min(spec.hubSphereR + 0.022, maxHubCutSphereReqR + 0.0008);
+          }
+
+          // Pass 1b: Central dome (coreCenter, coreR)
+          let coreCenter = { x: 0, y: 0, z: 0 };
+          let coreR = Math.max(0.014, spec.maxWideHalf * 0.85 + rHub * 0.65);
+
+          if (smoothContinuous && prelim.length > 0) {
+            // 100% C-infinity smooth analytical core — zero discrete vertex-count jumps!
+            const reqList = prelim.map(pl => Math.hypot(pl.hw, pl.hh) * 0.94 + pl.rHub * 0.82);
+            let lseMax = reqList[0];
+            for (let i = 1; i < reqList.length; i++) if (reqList[i] > lseMax) lseMax = reqList[i];
+            const smK = 0.0045;
+            let lseSum = 0;
+            for (let i = 0; i < reqList.length; i++) lseSum += Math.exp((reqList[i] - lseMax) / smK);
+            coreR = Math.max(0.015, lseMax + smK * Math.log(Math.max(1.0, lseSum / reqList.length)) + 0.0018);
+            coreCenter = { x: 0, y: 0, z: 0 };
+          } else if (rearWoodPts.length > 0) {
+            let cx = 0, cy = 0, cz = 0;
+            for (let i = 0; i < rearWoodPts.length; i++) {
+              cx += rearWoodPts[i].x; cy += rearWoodPts[i].y; cz += rearWoodPts[i].z;
             }
-          }
+            cx /= rearWoodPts.length; cy /= rearWoodPts.length; cz /= rearWoodPts.length;
 
-          const maxSafeL = s.centerLength
-            ? Math.min(s.centerLength * 0.45, Math.max(baseSleeveLen * 1.6, 0.135))
-            : Math.max(baseSleeveLen * 1.6, 0.135);
+            if (spec.meanDir && spec.clusterLen > 0.16) {
+              const pull = Math.min(0.008, spec.maxDiag * 0.18 * Math.min(1, (spec.clusterLen - 0.16) / 0.55));
+              cx += spec.meanDir.x * pull;
+              cy += spec.meanDir.y * pull;
+              cz += spec.meanDir.z * pull;
+            }
 
-          return {
-            idx, strut: s, uOut, ux, uy,
-            hw, hh, wideHalf, thinHalf, maxCross, minCross, isSlender, sizeScale,
-            wall, epoxySpace: slEpoxyHub, epoxyTip: slEpoxyTip,
-            rHub: slRHub, rArc: slRArc,
-            maxSafeL,
-            maxCutZ: isFinite(maxCutZ) ? maxCutZ : null,
-            minWoodZ: isFinite(minWoodZ) ? minWoodZ : 0
-          };
-        });
+            for (let it = 0; it < 4; it++) {
+              let farIdx = 0, farDist = -1;
+              for (let i = 0; i < rearWoodPts.length; i++) {
+                const pt = rearWoodPts[i];
+                const d = Math.hypot(pt.x - cx, pt.y - cy, pt.z - cz) + pt.pad;
+                if (d > farDist) { farDist = d; farIdx = i; }
+              }
+              const fp = rearWoodPts[farIdx];
+              const pull = 0.22 / (it + 1);
+              cx += (fp.x - cx) * pull;
+              cy += (fp.y - cy) * pull;
+              cz += (fp.z - cz) * pull;
+            }
 
-        // Allow caller to supply a stable sphere radius across animation frames (prevents pulsing!)
-        if (opts.fixedHubSphereR && opts.fixedHubSphereR > 0) {
-          hubSphereR = Math.max(opts.fixedHubSphereR, maxHubCutSphereReqR + 0.0005);
-        } else if (hubSphereR > 0 && maxHubCutSphereReqR > hubSphereR) {
-          hubSphereR = Math.min(spec.hubSphereR + 0.022, maxHubCutSphereReqR + 0.0008);
-        }
-
-        // Pass 1b: Fit ONE silky-smooth central dome (coreCenter, coreR) to all rear/hub wood points
-        let coreCenter = { x: 0, y: 0, z: 0 };
-        let coreR = Math.max(0.014, spec.maxWideHalf * 0.85 + rHub * 0.65);
-
-        if (rearWoodPts.length > 0) {
-          let cx = 0, cy = 0, cz = 0;
-          for (let i = 0; i < rearWoodPts.length; i++) {
-            cx += rearWoodPts[i].x; cy += rearWoodPts[i].y; cz += rearWoodPts[i].z;
-          }
-          cx /= rearWoodPts.length; cy /= rearWoodPts.length; cz /= rearWoodPts.length;
-
-          if (spec.meanDir && spec.clusterLen > 0.16) {
-            const pull = Math.min(0.008, spec.maxDiag * 0.18 * Math.min(1, (spec.clusterLen - 0.16) / 0.55));
-            cx += spec.meanDir.x * pull;
-            cy += spec.meanDir.y * pull;
-            cz += spec.meanDir.z * pull;
-          }
-
-          for (let it = 0; it < 4; it++) {
-            let farIdx = 0, farDist = -1;
+            let reqR = 0.012;
             for (let i = 0; i < rearWoodPts.length; i++) {
               const pt = rearWoodPts[i];
               const d = Math.hypot(pt.x - cx, pt.y - cy, pt.z - cz) + pt.pad;
-              if (d > farDist) { farDist = d; farIdx = i; }
+              if (d > reqR) reqR = d;
             }
-            const fp = rearWoodPts[farIdx];
-            const pull = 0.22 / (it + 1);
-            cx += (fp.x - cx) * pull;
-            cy += (fp.y - cy) * pull;
-            cz += (fp.z - cz) * pull;
+            const fullSphR = hubSphereR > 0 ? hubSphereR : ((spec.maxDiag || 0.025) + (spec.pad || 0.002) + rHub);
+            coreCenter = { x: cx, y: cy, z: cz };
+            coreR = Math.min(fullSphR * 0.94, Math.max(0.015, reqR));
           }
 
-          let reqR = 0.012;
-          for (let i = 0; i < rearWoodPts.length; i++) {
-            const pt = rearWoodPts[i];
-            const d = Math.hypot(pt.x - cx, pt.y - cy, pt.z - cz) + pt.pad;
-            if (d > reqR) reqR = d;
-          }
-          const fullSphR = hubSphereR > 0 ? hubSphereR : ((spec.maxDiag || 0.025) + (spec.pad || 0.002) + rHub);
-          coreCenter = { x: cx, y: cy, z: cz };
-          coreR = Math.min(fullSphR * 0.94, Math.max(0.015, reqR));
-        }
+          // Pass 2: Sleeve emergence & length
+          const sleeveScale = Math.max(0.32, Math.min(1.85, baseSleeveLen / 0.048));
 
-        // Pass 2: Fine 0.6mm neighbor clearance scan (no coarse 2.5mm jumps during animation!)
-        const sleeveScale = Math.max(0.32, Math.min(1.85, baseSleeveLen / 0.048));
+          const sleeves = prelim.map((pl) => {
+            const cProj = coreCenter.x * pl.uOut.x + coreCenter.y * pl.uOut.y + coreCenter.z * pl.uOut.z;
+            const dxC = coreCenter.x - pl.uOut.x * cProj;
+            const dyC = coreCenter.y - pl.uOut.y * cProj;
+            const dzC = coreCenter.z - pl.uOut.z * cProj;
+            const cPerp2 = dxC * dxC + dyC * dyC + dzC * dzC;
+            const zCoreExit = Math.max(0.008, cProj + Math.sqrt(Math.max(0, coreR * coreR - cPerp2)));
 
-        const sleeves = prelim.map((pl) => {
-          const cProj = coreCenter.x * pl.uOut.x + coreCenter.y * pl.uOut.y + coreCenter.z * pl.uOut.z;
-          const dxC = coreCenter.x - pl.uOut.x * cProj;
-          const dyC = coreCenter.y - pl.uOut.y * cProj;
-          const dzC = coreCenter.z - pl.uOut.z * cProj;
-          const cPerp2 = dxC * dxC + dyC * dyC + dzC * dzC;
-          const zCoreExit = Math.max(0.008, cProj + Math.sqrt(Math.max(0, coreR * coreR - cPerp2)));
+            let L;
+            let pastCutL = 0;
+            let desiredL = 0;
 
-          let zNeighborExit = 0.008;
-          const scanCap = Math.min(pl.maxSafeL - 0.012, zCoreExit + (pl.isSlender ? 0.022 : 0.032));
-          const sampleOffsets = [
-            [0, 0],
-            [ pl.hw * 0.48, 0], [-pl.hw * 0.48, 0],
-            [0,  pl.hh * 0.48], [0, -pl.hh * 0.48]
-          ];
-          for (let z = 0.008; z <= scanCap; z += 0.0006) {
-            const cx = pl.uOut.x * z, cy = pl.uOut.y * z, cz = pl.uOut.z * z;
-            let touched = false;
-            for (let oi = 0; oi < prelim.length && !touched; oi++) {
-              if (oi === pl.idx) continue;
-              const o = prelim[oi];
-              const oMaxCheck = Math.max(0.038, coreR + (o.isSlender ? 0.012 : 0.022));
-              for (let si = 0; si < sampleOffsets.length; si++) {
-                const sx = cx + pl.ux.x * sampleOffsets[si][0] + pl.uy.x * sampleOffsets[si][1];
-                const sy = cy + pl.ux.y * sampleOffsets[si][0] + pl.uy.y * sampleOffsets[si][1];
-                const sz = cz + pl.ux.z * sampleOffsets[si][0] + pl.uy.z * sampleOffsets[si][1];
-                const olz = sx * o.uOut.x + sy * o.uOut.y + sz * o.uOut.z;
-                if (olz < -0.006 || olz > oMaxCheck) continue;
-                const olx = sx * o.ux.x + sy * o.ux.y + sz * o.ux.z;
-                const oly = sx * o.uy.x + sy * o.uy.y + sz * o.uy.z;
-                const dx = Math.abs(olx) - o.hw;
-                const dy = Math.abs(oly) - o.hh;
-                const d2 = Math.hypot(dx > 0 ? dx : 0, dy > 0 ? dy : 0) + Math.min(dx > dy ? dx : dy, 0);
-                if (d2 <= o.rHub * 0.92) { touched = true; break; }
+            if (smoothContinuous) {
+              // Pure C-infinity analytical pairwise clearance — zero discrete scan jumps!
+              const zCandidates = [zCoreExit * 0.94];
+              for (let oi = 0; oi < prelim.length; oi++) {
+                if (oi === pl.idx) continue;
+                const o = prelim[oi];
+                const cosT = Math.max(-0.98, Math.min(0.98,
+                  pl.uOut.x * o.uOut.x + pl.uOut.y * o.uOut.y + pl.uOut.z * o.uOut.z
+                ));
+                const sinT = Math.sqrt(Math.max(0.08, 1 - cosT * cosT));
+                const rMe = Math.hypot(pl.hw, pl.hh) + pl.rHub * 0.55;
+                const rOt = Math.hypot(o.hw, o.hh) + o.rHub * 0.55;
+                const posCos = Math.max(0, cosT);
+                const zPair = ((rOt + rMe * posCos) / sinT) * 0.72;
+                zCandidates.push(Math.min(0.068, zPair));
               }
+              let zm = zCandidates[0];
+              for (let i = 1; i < zCandidates.length; i++) if (zCandidates[i] > zm) zm = zCandidates[i];
+              let zs = 0;
+              for (let i = 0; i < zCandidates.length; i++) zs += Math.exp((zCandidates[i] - zm) / 0.006);
+              const zEmerge = zm + 0.006 * Math.log(Math.max(1.0, zs));
+              const visibleCollar = (0.0115 + 0.0105 * pl.heaviness) * sleeveScale;
+              L = Math.min(pl.maxSafeL, Math.max(0.026, zEmerge + visibleCollar + pl.rArc));
+            } else {
+              let zNeighborExit = 0.008;
+              const scanCap = Math.min(pl.maxSafeL - 0.012, zCoreExit + (0.022 + 0.010 * pl.heaviness));
+              const sampleOffsets = [
+                [0, 0],
+                [ pl.hw * 0.48, 0], [-pl.hw * 0.48, 0],
+                [0,  pl.hh * 0.48], [0, -pl.hh * 0.48]
+              ];
+              for (let z = 0.008; z <= scanCap; z += 0.0006) {
+                const cx = pl.uOut.x * z, cy = pl.uOut.y * z, cz = pl.uOut.z * z;
+                let touched = false;
+                for (let oi = 0; oi < prelim.length && !touched; oi++) {
+                  if (oi === pl.idx) continue;
+                  const o = prelim[oi];
+                  const oMaxCheck = Math.max(0.038, coreR + (0.012 + 0.010 * o.heaviness));
+                  for (let si = 0; si < sampleOffsets.length; si++) {
+                    const sx = cx + pl.ux.x * sampleOffsets[si][0] + pl.uy.x * sampleOffsets[si][1];
+                    const sy = cy + pl.ux.y * sampleOffsets[si][0] + pl.uy.y * sampleOffsets[si][1];
+                    const sz = cz + pl.ux.z * sampleOffsets[si][0] + pl.uy.z * sampleOffsets[si][1];
+                    const olz = sx * o.uOut.x + sy * o.uOut.y + sz * o.uOut.z;
+                    if (olz < -0.006 || olz > oMaxCheck) continue;
+                    const olx = sx * o.ux.x + sy * o.ux.y + sz * o.ux.z;
+                    const oly = sx * o.uy.x + sy * o.uy.y + sz * o.uy.z;
+                    const dx = Math.abs(olx) - o.hw;
+                    const dy = Math.abs(oly) - o.hh;
+                    const d2 = Math.hypot(dx > 0 ? dx : 0, dy > 0 ? dy : 0) + Math.min(dx > dy ? dx : dy, 0);
+                    if (d2 <= o.rHub * 0.92) { touched = true; break; }
+                  }
+                }
+                if (touched) zNeighborExit = z;
+              }
+
+              const zEmerge = Math.max(zCoreExit * 0.92, zNeighborExit);
+              const visibleCollar = (0.0105 + 0.0095 * pl.heaviness) * sleeveScale;
+
+              pastCutL = pl.maxCutZ !== null ? (pl.maxCutZ + minWoodCollar + pl.rArc) : 0;
+              desiredL = zEmerge + visibleCollar + pl.rArc;
+              const minVisibleL = zCoreExit + (0.0075 + 0.0030 * pl.heaviness) + pl.rArc;
+
+              if (tightHub) {
+                L = Math.max(desiredL, minVisibleL, pastCutL);
+              } else {
+                const minClearLen = hubSphereR > 0
+                  ? (hubSphereR + pl.rArc + 0.010)
+                  : (spec.maxDiag * 0.90 + rHub + pl.rArc + 0.008);
+                L = Math.max(desiredL, minClearLen, pastCutL);
+              }
+              L = Math.min(pl.maxSafeL, Math.max(0.020, L));
             }
-            if (touched) zNeighborExit = z;
-          }
 
-          const zEmerge = Math.max(zCoreExit * 0.92, zNeighborExit);
-          const visibleCollar = (pl.isSlender
-            ? 0.0105
-            : Math.max(0.0135, Math.min(0.021, pl.maxCross * 0.36))) * sleeveScale;
+            const zArcStart = Math.max(0.009, L - pl.rArc);
+            const hasUncutMouth = pl.maxCutZ === null || zArcStart >= (pl.maxCutZ - 0.0005);
 
-          const pastCutL = pl.maxCutZ !== null ? (pl.maxCutZ + minWoodCollar + pl.rArc) : 0;
-          const desiredL = zEmerge + visibleCollar + pl.rArc;
-          const minVisibleL = zCoreExit + (pl.isSlender ? 0.0075 : 0.0105) + pl.rArc;
+            const coreBack = (isShellFirst || isSphereMorph)
+              ? 0.0025
+              : (spec.hubMode === 'rounded-core' ? Math.max(0, Math.min(spec.woodMaxR * 0.85, Math.max(0, -pl.minWoodZ))) : 0);
 
-          let L;
-          if (tightHub) {
-            L = Math.max(desiredL, minVisibleL, pastCutL);
-            if (pl.isSlender) {
-              const slenderCap = Math.max(pastCutL, zEmerge + 0.0145 * sleeveScale + pl.rArc, 0.028);
-              L = Math.min(L, slenderCap);
+            const cutItem = cutItemsById ? cutItemsById.get(pl.strut.id) : null;
+            let woodFaces = null;
+            if (isWoodWrap && typeof StrutCutter !== 'undefined') {
+              let poly = (cutItem && cutItem.jointPoly) ? cutItem.jointPoly : StrutCutter.createStrutBoxPolyhedron(pl.strut);
+              const zCutD = (P.x * pl.uOut.x + P.y * pl.uOut.y + P.z * pl.uOut.z) + zArcStart;
+              poly = StrutCutter.clipPolyhedron(poly, pl.uOut, zCutD, { isCut: false, tag: 'sleeveCap' });
+              woodFaces = ShellGenerator._buildConvexPolyData(poly);
             }
-          } else {
-            const minClearLen = hubSphereR > 0
-              ? (hubSphereR + pl.rArc + 0.010)
-              : (spec.maxDiag * 0.90 + rHub + pl.rArc + 0.008);
-            L = Math.max(desiredL, minClearLen, pastCutL);
-          }
-          L = Math.min(pl.maxSafeL, Math.max(0.020, L));
 
-          const zArcStart = Math.max(0.009, L - pl.rArc);
-          const hasUncutMouth = pl.maxCutZ === null || zArcStart >= (pl.maxCutZ - 0.0005);
+            return {
+              idx: pl.idx, strut: pl.strut, uOut: pl.uOut, ux: pl.ux, uy: pl.uy,
+              hw: pl.hw, hh: pl.hh, wideHalf: pl.wideHalf, thinHalf: pl.thinHalf,
+              isSlender: pl.isSlender, heaviness: pl.heaviness, sizeScale: pl.sizeScale,
+              wall: pl.wall, epoxySpace: pl.epoxySpace, epoxyTip: pl.epoxyTip,
+              rHub: pl.rHub, rArc: pl.rArc,
+              L, zArcStart, zCoreExit, coreBack,
+              maxCutZ: pl.maxCutZ,
+              hasUncutMouth,
+              extendedPastCut: !smoothContinuous && pl.maxCutZ !== null && pastCutL > desiredL + 0.0005,
+              woodFaces,
+              shellFirst: isShellFirst || isSphereMorph,
+              roundEnds: spec.hubMode === 'rounded-core'
+            };
+          });
 
-          const coreBack = (isShellFirst || isSphereMorph)
-            ? 0.0025
-            : (spec.hubMode === 'rounded-core' ? Math.max(0, Math.min(spec.woodMaxR * 0.85, Math.max(0, -pl.minWoodZ))) : 0);
-
-          const cutItem = cutItemsById ? cutItemsById.get(pl.strut.id) : null;
-          let woodFaces = null;
-          if (isWoodWrap && typeof StrutCutter !== 'undefined') {
-            let poly = (cutItem && cutItem.jointPoly) ? cutItem.jointPoly : StrutCutter.createStrutBoxPolyhedron(pl.strut);
-            const zCutD = (P.x * pl.uOut.x + P.y * pl.uOut.y + P.z * pl.uOut.z) + zArcStart;
-            poly = StrutCutter.clipPolyhedron(poly, pl.uOut, zCutD, { isCut: false, tag: 'sleeveCap' });
-            woodFaces = ShellGenerator._buildConvexPolyData(poly);
-          }
-
-          return {
-            idx: pl.idx, strut: pl.strut, uOut: pl.uOut, ux: pl.ux, uy: pl.uy,
-            hw: pl.hw, hh: pl.hh, wideHalf: pl.wideHalf, thinHalf: pl.thinHalf,
-            isSlender: pl.isSlender, sizeScale: pl.sizeScale,
-            wall: pl.wall, epoxySpace: pl.epoxySpace, epoxyTip: pl.epoxyTip,
-            rHub: pl.rHub, rArc: pl.rArc,
-            L, zArcStart, zCoreExit, coreBack,
-            maxCutZ: pl.maxCutZ,
-            hasUncutMouth,
-            extendedPastCut: pl.maxCutZ !== null && pastCutL > desiredL + 0.0005,
-            woodFaces,
-            shellFirst: isShellFirst || isSphereMorph,
-            roundEnds: spec.hubMode === 'rounded-core'
+          const desc = {
+            P, sleeves, wall, epoxySpace, rHub, rArc,
+            hubMode: spec.hubMode,
+            hubMorph,
+            woodMaxR: spec.woodMaxR,
+            maxWideHalf: spec.maxWideHalf || 0.02,
+            hubSphereR,
+            hubSphereEnabled: hubSphereR > 0,
+            coreCenter,
+            coreR,
+            centerOffset: spec.centerOffset,
+            backDir: tightHub ? null : spec.backDir,
+            backPlaneDist: tightHub ? null : spec.backPlaneDist,
+            outerBackDist,
+            kBack,
+            maxDiag: spec.maxDiag,
+            shellFirst: isShellFirst,
+            sphereMorph: isSphereMorph,
+            smoothContinuous
           };
-        });
 
-        const desc = {
-          P, sleeves, wall, epoxySpace, rHub, rArc,
-          hubMode: spec.hubMode,
-          hubMorph,
-          woodMaxR: spec.woodMaxR,
-          maxWideHalf: spec.maxWideHalf || 0.02,
-          hubSphereR,
-          hubSphereEnabled: hubSphereR > 0,
-          coreCenter,
-          coreR,
-          centerOffset: spec.centerOffset,
-          backDir: tightHub ? null : spec.backDir,
-          backPlaneDist: tightHub ? null : spec.backPlaneDist,
-          outerBackDist,
-          kBack,
-          maxDiag: spec.maxDiag,
-          shellFirst: isShellFirst,
-          sphereMorph: isSphereMorph
-        };
+          // Pass 3: Exact wood-vertex containment check (skipped in smoothContinuous mode to guarantee zero discrete step-jumps)
+          if (!smoothContinuous && (isShellFirst || isSphereMorph || spec.hubMode === 'sphere') && hubVerifyPts.length > 0) {
+            for (let pass = 0; pass < 3; pass++) {
+              let worstCoreDeficit = 0;
+              let worstSphereDeficit = 0;
+              for (let i = 0; i < hubVerifyPts.length; i++) {
+                const vp = hubVerifyPts[i];
+                const sl = sleeves[vp.sleeveIdx];
+                if (sl && vp.lz > sl.zArcStart - 0.002) continue;
+                const dVal = ShellGenerator._evalOuterSDF(P.x + vp.x, P.y + vp.y, P.z + vp.z, desc, blendR);
+                const deficit = dVal + vp.reqDepth;
+                if (deficit > worstCoreDeficit) worstCoreDeficit = deficit;
 
-        // Pass 3: Exact wood-vertex containment verification across BOTH coreR AND hubSphereR
-        if ((isShellFirst || isSphereMorph || spec.hubMode === 'sphere') && hubVerifyPts.length > 0) {
-          for (let pass = 0; pass < 3; pass++) {
-            let worstCoreDeficit = 0;
-            let worstSphereDeficit = 0;
-            for (let i = 0; i < hubVerifyPts.length; i++) {
-              const vp = hubVerifyPts[i];
-              const sl = sleeves[vp.sleeveIdx];
-              if (sl && vp.lz > sl.zArcStart - 0.002) continue;
-              const dVal = ShellGenerator._evalOuterSDF(P.x + vp.x, P.y + vp.y, P.z + vp.z, desc, blendR);
-              const deficit = dVal + vp.reqDepth;
-              if (deficit > worstCoreDeficit) worstCoreDeficit = deficit;
-
-              if (desc.hubSphereR > 0 && vp.lz <= 0.015) {
-                const sDist = Math.hypot(vp.x, vp.y, vp.z) - desc.hubSphereR + vp.reqDepth;
-                if (sDist > worstSphereDeficit) worstSphereDeficit = sDist;
+                if (desc.hubSphereR > 0 && vp.lz <= 0.015) {
+                  const sDist = Math.hypot(vp.x, vp.y, vp.z) - desc.hubSphereR + vp.reqDepth;
+                  if (sDist > worstSphereDeficit) worstSphereDeficit = sDist;
+                }
+              }
+              if (worstCoreDeficit <= 0.0002 && worstSphereDeficit <= 0.0002) break;
+              if (worstCoreDeficit > 0.0002) {
+                desc.coreR += Math.min(0.012, worstCoreDeficit * 1.08 + 0.0004);
+              }
+              if (worstSphereDeficit > 0.0002) {
+                desc.hubSphereR += Math.min(0.014, worstSphereDeficit * 1.08 + 0.0005);
               }
             }
-            if (worstCoreDeficit <= 0.0002 && worstSphereDeficit <= 0.0002) break;
-            if (worstCoreDeficit > 0.0002) {
-              desc.coreR += Math.min(0.012, worstCoreDeficit * 1.08 + 0.0004);
-            }
-            if (worstSphereDeficit > 0.0002) {
-              desc.hubSphereR += Math.min(0.014, worstSphereDeficit * 1.08 + 0.0005);
-            }
           }
-        }
 
-        return desc;
-      }
+          return desc;
+        }
   /**
    * Exact 2D signed distance outside sleeve `sl`'s rectangular wood cross-section
    * (0 right on the wood surface, >0 outside wood, <0 inside wood).
@@ -445,119 +488,93 @@ class ShellGenerator {
     }
 
   static _evalOuterSDF(x, y, z, desc, blendR) {
-        const P = desc.P;
-        const qx = x - P.x, qy = y - P.y, qz = z - P.z;
-        const sleeves = desc.sleeves;
-        const cc = desc.coreCenter || { x: 0, y: 0, z: 0 };
+      const P = desc.P;
+      const qx = x - P.x, qy = y - P.y, qz = z - P.z;
+      const sleeves = desc.sleeves;
+      const cc = desc.coreCenter || { x: 0, y: 0, z: 0 };
 
-        const lseSmoothMin = (arr, s) => {
-          let dMin = arr[0];
-          for (let i = 1; i < arr.length; i++) if (arr[i] < dMin) dMin = arr[i];
-          if (s <= 1e-6 || arr.length <= 1) return dMin;
-          let sum = 0;
-          for (let i = 0; i < arr.length; i++) {
-            const diff = (arr[i] - dMin) / s;
-            if (diff < 18) sum += Math.exp(-diff);
-          }
-          return dMin - s * Math.log(Math.max(1.0, sum));
-        };
-
-        // 1. Continuous C-infinity Sphere-Morph (0% Tight Non-Lumpy Dome -> 50% Sculpted Hub -> 100% Pure Sphere)
-        if (desc.sphereMorph) {
-          const m = desc.hubMorph !== undefined ? desc.hubMorph : 0.0;
-          const dPureSphere = Math.hypot(qx, qy, qz) - desc.hubSphereR;
-          if (m >= 0.998) return dPureSphere;
-
-          const sm = m * m * (3 - 2 * m);
-          const cx = cc.x * (1 - sm);
-          const cy = cc.y * (1 - sm);
-          const cz = cc.z * (1 - sm);
-          const curCoreR = desc.coreR * (1 - sm) + desc.hubSphereR * sm;
-          const dCore = Math.hypot(qx - cx, qy - cy, qz - cz) - curCoreR;
-
-          // Smooth continuous retraction & thickening across the entire 0 -> 1 curve (no flat dead zones!)
-          const midBump = Math.sin(m * Math.PI);
-          const retractU = Math.max(0, Math.min(1, (m - 0.30) / 0.68));
-          const sRetract = retractU * retractU * (3 - 2 * retractU);
-          const lenScale = 1.0 - 0.58 * sRetract;
-
-          const mainDists = [dCore];
-          const slenderDists = [];
-          for (let i = 0; i < sleeves.length; i++) {
-            const sl = sleeves[i];
-            const curRad = {
-              rHub: sl.rHub * (0.94 + 0.14 * midBump),
-              rArc: sl.rArc * (0.94 + 0.12 * midBump)
-            };
-            const sd = ShellGenerator._evalSleeveSD(qx, qy, qz, sl, P, curRad, lenScale);
-            if (sl.isSlender) slenderDists.push(sd);
-            else mainDists.push(sd);
-          }
-
-          const sMain = Math.max(0.0048, Math.min(0.011, blendR * 0.46 + 0.0036 * sm));
-          let dSculpt = lseSmoothMin(mainDists, sMain);
-
-          if (slenderDists.length > 0) {
-            const kSlender = 0.0068 + 0.0042 * sm;
-            for (let i = 0; i < slenderDists.length; i++) {
-              dSculpt = ShellGenerator._smin(dSculpt, slenderDists[i], kSlender);
-            }
-          }
-
-          if (m <= 0.42) return dSculpt;
-          const blendSphereU = Math.min(1, (m - 0.42) / 0.56);
-          const sSphere = blendSphereU * blendSphereU * (3 - 2 * blendSphereU);
-          return dSculpt * (1 - sSphere) + dPureSphere * sSphere;
+      const lseSmoothMin = (arr, s) => {
+        let dMin = arr[0];
+        for (let i = 1; i < arr.length; i++) if (arr[i] < dMin) dMin = arr[i];
+        if (s <= 1e-6 || arr.length <= 1) return dMin;
+        let sum = 0;
+        for (let i = 0; i < arr.length; i++) {
+          const diff = (arr[i] - dMin) / s;
+          if (diff < 18) sum += Math.exp(-diff);
         }
+        return dMin - s * Math.log(Math.max(1.0, sum));
+      };
 
-        // 2. Shell-First Tight Wrap (Default)
-        if (desc.shellFirst) {
-          const dCore = Math.hypot(qx - cc.x, qy - cc.y, qz - cc.z) - desc.coreR;
-          const mainDists = [dCore];
-          const slenderDists = [];
-          for (let i = 0; i < sleeves.length; i++) {
-            const sl = sleeves[i];
-            const sd = ShellGenerator._evalSleeveSD(qx, qy, qz, sl, P);
-            if (sl.isSlender) slenderDists.push(sd);
-            else mainDists.push(sd);
-          }
-          const sMain = Math.max(0.0046, Math.min(0.0080, blendR * 0.46));
-          let d = lseSmoothMin(mainDists, sMain);
-          for (let i = 0; i < slenderDists.length; i++) {
-            d = ShellGenerator._smin(d, slenderDists[i], 0.0068);
-          }
-          return d;
-        }
+      if (desc.sphereMorph) {
+        const m = desc.hubMorph !== undefined ? desc.hubMorph : 0.0;
+        const dPureSphere = Math.hypot(qx, qy, qz) - desc.hubSphereR;
+        if (m >= 0.998) return dPureSphere;
 
-        // 3. Other classic modes
-        const kLeg = desc.hubMode === 'rounded-core' ? Math.max(blendR, 0.014) : blendR;
-        const baseK = Math.max(kLeg, 0.011);
-        const prims = [];
-        if (desc.hubSphereR > 0) {
-          const co = desc.centerOffset || { x: 0, y: 0, z: 0 };
-          prims.push(Math.hypot(qx - co.x, qy - co.y, qz - co.z) - desc.hubSphereR);
-        }
-        const slenderDists = [];
+        const sm = m * m * (3 - 2 * m);
+        const cx = cc.x * (1 - sm);
+        const cy = cc.y * (1 - sm);
+        const cz = cc.z * (1 - sm);
+        const curCoreR = desc.coreR * (1 - sm) + desc.hubSphereR * sm;
+        const dCore = Math.hypot(qx - cx, qy - cy, qz - cz) - curCoreR;
+
+        const midBump = Math.sin(m * Math.PI);
+        const retractU = Math.max(0, Math.min(1, (m - 0.30) / 0.68));
+        const sRetract = retractU * retractU * (3 - 2 * retractU);
+        const lenScale = 1.0 - 0.58 * sRetract;
+
+        const allDists = [dCore];
         for (let i = 0; i < sleeves.length; i++) {
           const sl = sleeves[i];
-          const sd = ShellGenerator._evalSleeveSD(qx, qy, qz, sl, P);
-          if (sl.isSlender) slenderDists.push(sd);
-          else prims.push(sd);
+          const curRad = {
+            rHub: sl.rHub * (0.95 + 0.12 * midBump),
+            rArc: sl.rArc * (0.95 + 0.10 * midBump)
+          };
+          allDists.push(ShellGenerator._evalSleeveSD(qx, qy, qz, sl, P, curRad, lenScale));
         }
 
-        let d = prims.length > 0 ? lseSmoothMin(prims, Math.max(0.0048, baseK * 0.48)) : Infinity;
-        for (let i = 0; i < slenderDists.length; i++) {
-          const sd = slenderDists[i];
-          d = d === Infinity ? sd : ShellGenerator._smin(d, sd, Math.max(0.0062, baseK * 0.56));
-        }
+        const sMain = desc.smoothContinuous
+          ? Math.max(0.0068, Math.min(0.0145, blendR * 0.64 + 0.0040 * sm))
+          : Math.max(0.0052, Math.min(0.012, blendR * 0.48 + 0.0036 * sm));
+        const dSculpt = lseSmoothMin(allDists, sMain);
 
-        if (desc.backDir && desc.outerBackDist !== null) {
-          const backD = (qx * desc.backDir.x + qy * desc.backDir.y + qz * desc.backDir.z) - desc.outerBackDist;
-          const kBack = desc.kBack || Math.max(0.014, blendR * 1.6);
-          d = -ShellGenerator._smin(-d, -backD, kBack);
-        }
-        return d;
+        if (m <= 0.42) return dSculpt;
+        const blendSphereU = Math.min(1, (m - 0.42) / 0.56);
+        const sSphere = blendSphereU * blendSphereU * (3 - 2 * blendSphereU);
+        return dSculpt * (1 - sSphere) + dPureSphere * sSphere;
       }
+
+      if (desc.shellFirst) {
+        const dCore = Math.hypot(qx - cc.x, qy - cc.y, qz - cc.z) - desc.coreR;
+        const allDists = [dCore];
+        for (let i = 0; i < sleeves.length; i++) {
+          allDists.push(ShellGenerator._evalSleeveSD(qx, qy, qz, sleeves[i], P));
+        }
+        const sMain = desc.smoothContinuous
+          ? Math.max(0.0072, Math.min(0.014, blendR * 0.68))
+          : Math.max(0.0050, Math.min(0.0095, blendR * 0.48));
+        return lseSmoothMin(allDists, sMain);
+      }
+
+      const kLeg = desc.hubMode === 'rounded-core' ? Math.max(blendR, 0.014) : blendR;
+      const baseK = Math.max(kLeg, 0.011);
+      const prims = [];
+      if (desc.hubSphereR > 0) {
+        const co = desc.centerOffset || { x: 0, y: 0, z: 0 };
+        prims.push(Math.hypot(qx - co.x, qy - co.y, qz - co.z) - desc.hubSphereR);
+      }
+      for (let i = 0; i < sleeves.length; i++) {
+        prims.push(ShellGenerator._evalSleeveSD(qx, qy, qz, sleeves[i], P));
+      }
+
+      let d = prims.length > 0 ? lseSmoothMin(prims, Math.max(0.0050, baseK * 0.50)) : Infinity;
+
+      if (desc.backDir && desc.outerBackDist !== null) {
+        const backD = (qx * desc.backDir.x + qy * desc.backDir.y + qz * desc.backDir.z) - desc.outerBackDist;
+        const kBack = desc.kBack || Math.max(0.014, blendR * 1.6);
+        d = -ShellGenerator._smin(-d, -backD, kBack);
+      }
+      return d;
+    }
   static _closestSleeveOwner(x, y, z, desc) {
       const P = desc.P;
       const qx = x - P.x, qy = y - P.y, qz = z - P.z;
@@ -771,69 +788,76 @@ class ShellGenerator {
     return { verts, tris, step };
   }
 
-  static _smoothAndProject(verts, tris, evalFn, isoLevel, passes = 5) {
-    const vCount = verts.length / 3;
-    const adjSets = Array.from({ length: vCount }, () => new Set());
-    for (let i = 0; i < tris.length; i += 3) {
-      const a = tris[i], b = tris[i + 1], c = tris[i + 2];
-      adjSets[a].add(b); adjSets[a].add(c);
-      adjSets[b].add(a); adjSets[b].add(c);
-      adjSets[c].add(a); adjSets[c].add(b);
-    }
-    const adj = adjSets.map(s => Array.from(s));
-
-    const tmp = new Float32Array(verts.length);
-    const stepPass = (w) => {
-      for (let vi = 0; vi < vCount; vi++) {
-        const nb = adj[vi];
-        const i3 = vi * 3;
-        if (!nb.length) {
-          tmp[i3] = verts[i3]; tmp[i3 + 1] = verts[i3 + 1]; tmp[i3 + 2] = verts[i3 + 2];
-          continue;
-        }
-        let sx = 0, sy = 0, sz = 0;
-        for (let k = 0; k < nb.length; k++) {
-          const j3 = nb[k] * 3;
-          sx += verts[j3]; sy += verts[j3 + 1]; sz += verts[j3 + 2];
-        }
-        const inv = 1 / nb.length;
-        tmp[i3]     = verts[i3]     + w * (sx * inv - verts[i3]);
-        tmp[i3 + 1] = verts[i3 + 1] + w * (sy * inv - verts[i3 + 1]);
-        tmp[i3 + 2] = verts[i3 + 2] + w * (sz * inv - verts[i3 + 2]);
+  static _smoothAndProject(verts, tris, evalFn, isoLevel, passes = 10) {
+      const vCount = verts.length / 3;
+      const adjSets = Array.from({ length: vCount }, () => new Set());
+      for (let i = 0; i < tris.length; i += 3) {
+        const a = tris[i], b = tris[i + 1], c = tris[i + 2];
+        adjSets[a].add(b); adjSets[a].add(c);
+        adjSets[b].add(a); adjSets[b].add(c);
+        adjSets[c].add(a); adjSets[c].add(b);
       }
-      for (let i = 0; i < verts.length; i++) verts[i] = tmp[i];
-    };
+      const adj = adjSets.map(s => Array.from(s));
 
-    const projectAll = () => {
-      const eps = 0.00025;
-      for (let vi = 0; vi < vCount; vi++) {
-        const i3 = vi * 3;
-        let vx = verts[i3], vy = verts[i3 + 1], vz = verts[i3 + 2];
-        for (let it = 0; it < 2; it++) {
-          const f0 = evalFn(vx, vy, vz) - isoLevel;
-          if (Math.abs(f0) < 1e-5) break;
-          const gx = evalFn(vx + eps, vy, vz) - evalFn(vx - eps, vy, vz);
-          const gy = evalFn(vx, vy + eps, vz) - evalFn(vx, vy - eps, vz);
-          const gz = evalFn(vx, vy, vz + eps) - evalFn(vx, vy, vz - eps);
-          const gLen = Math.hypot(gx, gy, gz);
-          if (gLen > 1e-6) {
-            const s = Math.max(-0.003, Math.min(0.003, f0 / (gLen / (2 * eps))));
-            vx -= (gx / gLen) * s;
-            vy -= (gy / gLen) * s;
-            vz -= (gz / gLen) * s;
+      const tmp = new Float32Array(verts.length);
+      const stepPass = (w) => {
+        for (let vi = 0; vi < vCount; vi++) {
+          const nb = adj[vi];
+          const i3 = vi * 3;
+          if (!nb.length) {
+            tmp[i3] = verts[i3]; tmp[i3 + 1] = verts[i3 + 1]; tmp[i3 + 2] = verts[i3 + 2];
+            continue;
           }
+          let sx = 0, sy = 0, sz = 0;
+          for (let k = 0; k < nb.length; k++) {
+            const j3 = nb[k] * 3;
+            sx += verts[j3]; sy += verts[j3 + 1]; sz += verts[j3 + 2];
+          }
+          const inv = 1 / nb.length;
+          tmp[i3]     = verts[i3]     + w * (sx * inv - verts[i3]);
+          tmp[i3 + 1] = verts[i3 + 1] + w * (sy * inv - verts[i3 + 1]);
+          tmp[i3 + 2] = verts[i3 + 2] + w * (sz * inv - verts[i3 + 2]);
         }
-        verts[i3] = vx; verts[i3 + 1] = vy; verts[i3 + 2] = vz;
+        for (let i = 0; i < verts.length; i++) verts[i] = tmp[i];
+      };
+
+      const projectAll = (iters = 3) => {
+        const eps = 0.00025;
+        for (let vi = 0; vi < vCount; vi++) {
+          const i3 = vi * 3;
+          let vx = verts[i3], vy = verts[i3 + 1], vz = verts[i3 + 2];
+          for (let it = 0; it < iters; it++) {
+            const f0 = evalFn(vx, vy, vz) - isoLevel;
+            if (Math.abs(f0) < 1e-5) break;
+            const gx = evalFn(vx + eps, vy, vz) - evalFn(vx - eps, vy, vz);
+            const gy = evalFn(vx, vy + eps, vz) - evalFn(vx, vy - eps, vz);
+            const gz = evalFn(vx, vy, vz + eps) - evalFn(vx, vy, vz - eps);
+            const gLen = Math.hypot(gx, gy, gz);
+            if (gLen > 1e-6) {
+              const s = Math.max(-0.003, Math.min(0.003, f0 / (gLen / (2 * eps))));
+              vx -= (gx / gLen) * s;
+              vy -= (gy / gLen) * s;
+              vz -= (gz / gLen) * s;
+            }
+          }
+          verts[i3] = vx; verts[i3 + 1] = vy; verts[i3 + 2] = vz;
+        }
+      };
+
+      for (let p = 0; p < passes; p++) {
+        stepPass(0.48);
+        stepPass(-0.495);
+        if (p === 2 || (p > 2 && p % 6 === 0) || p === passes - 1) {
+          projectAll(p === passes - 1 ? 3 : 2);
+        }
       }
-    };
 
-    for (let p = 0; p < passes; p++) {
-      stepPass(0.44);
-      stepPass(-0.45);
-      if (p === 1 || p === passes - 1) projectAll();
+      // Gentle final Taubin micro-polish removes microscopic SDF seam ripples while keeping volume intact
+      if (passes >= 12) {
+        stepPass(0.26);
+        stepPass(-0.265);
+      }
     }
-  }
-
   static _clipBullnoseWoodSocket(verts, tris, desc, sl, socketClear = 0.00025) {
         const P = desc.P;
         const vCount = verts.length / 3;
@@ -1021,266 +1045,311 @@ class ShellGenerator {
   }
 
   static generateNodeShell(THREE, model, nodeIdx, opts = {}) {
-        const inc = model.nodeStruts[nodeIdx] || [];
-        if (inc.length < 2) return null;
+      const inc = model.nodeStruts[nodeIdx] || [];
+      if (inc.length < 2) return null;
 
-        const desc = ShellGenerator._buildNodeSleeves(model, nodeIdx, opts);
-        const blendR = opts.blendR !== undefined ? opts.blendR : 0.009;
-        const res = opts.resolution || (model.mode === 'single' ? 76 : 64);
-        const cutItemsById = opts.cutItemsById || null;
-        const skipEpoxy = !!opts.skipEpoxy;
+      const desc = ShellGenerator._buildNodeSleeves(model, nodeIdx, opts);
+      const blendR = opts.blendR !== undefined ? opts.blendR : 0.009;
+      const res = opts.resolution || (model.mode === 'single' ? 76 : 64);
+      const cutItemsById = opts.cutItemsById || null;
+      const skipEpoxy = !!opts.skipEpoxy;
 
-        const P = desc.P;
-        let bounds;
-        let extendedCount = 0;
+      const P = desc.P;
+      let bounds;
+      let extendedCount = 0;
+      for (const sl of desc.sleeves) {
+        if (sl.extendedPastCut) extendedCount++;
+      }
+
+      if (opts.fixedBounds) {
+        bounds = opts.fixedBounds;
+      } else {
+        const basePad = Math.max(0.014, desc.rHub + blendR * 0.7);
+        let minX = P.x - basePad, maxX = P.x + basePad;
+        let minY = P.y - basePad, maxY = P.y + basePad;
+        let minZ = P.z - basePad, maxZ = P.z + basePad;
+        const expand = (x, y, z, r) => {
+          if (x - r < minX) minX = x - r;
+          if (x + r > maxX) maxX = x + r;
+          if (y - r < minY) minY = y - r;
+          if (y + r > maxY) maxY = y + r;
+          if (z - r < minZ) minZ = z - r;
+          if (z + r > maxZ) maxZ = z + r;
+        };
+        if (desc.hubSphereR > 0) {
+          const co = desc.centerOffset || { x: 0, y: 0, z: 0 };
+          expand(P.x + co.x, P.y + co.y, P.z + co.z, desc.hubSphereR + 0.012);
+        }
+        if (desc.coreR > 0) {
+          const cc = desc.coreCenter || { x: 0, y: 0, z: 0 };
+          expand(P.x + cc.x, P.y + cc.y, P.z + cc.z, desc.coreR + 0.014);
+        }
         for (const sl of desc.sleeves) {
-          if (sl.extendedPastCut) extendedCount++;
-        }
-
-        if (opts.fixedBounds) {
-          bounds = opts.fixedBounds;
-        } else {
-          const basePad = Math.max(0.014, desc.rHub + blendR * 0.7);
-          let minX = P.x - basePad, maxX = P.x + basePad;
-          let minY = P.y - basePad, maxY = P.y + basePad;
-          let minZ = P.z - basePad, maxZ = P.z + basePad;
-          const expand = (x, y, z, r) => {
-            if (x - r < minX) minX = x - r;
-            if (x + r > maxX) maxX = x + r;
-            if (y - r < minY) minY = y - r;
-            if (y + r > maxY) maxY = y + r;
-            if (z - r < minZ) minZ = z - r;
-            if (z + r > maxZ) maxZ = z + r;
-          };
-          if (desc.hubSphereR > 0) {
-            const co = desc.centerOffset || { x: 0, y: 0, z: 0 };
-            expand(P.x + co.x, P.y + co.y, P.z + co.z, desc.hubSphereR + 0.012);
+          const crossR = Math.hypot(sl.hw + sl.rHub, sl.hh + sl.rHub) + 0.010;
+          expand(P.x, P.y, P.z, crossR);
+          expand(P.x + sl.uOut.x * sl.L, P.y + sl.uOut.y * sl.L, P.z + sl.uOut.z * sl.L, crossR);
+          if (sl.coreBack > 0) {
+            expand(P.x - sl.uOut.x * sl.coreBack, P.y - sl.uOut.y * sl.coreBack, P.z - sl.uOut.z * sl.coreBack, crossR);
           }
-          if (desc.coreR > 0) {
-            const cc = desc.coreCenter || { x: 0, y: 0, z: 0 };
-            expand(P.x + cc.x, P.y + cc.y, P.z + cc.z, desc.coreR + 0.014);
-          }
-          for (const sl of desc.sleeves) {
-            const crossR = Math.hypot(sl.hw + sl.rHub, sl.hh + sl.rHub) + 0.010;
-            expand(P.x, P.y, P.z, crossR);
-            expand(P.x + sl.uOut.x * sl.L, P.y + sl.uOut.y * sl.L, P.z + sl.uOut.z * sl.L, crossR);
-            if (sl.coreBack > 0) {
-              expand(P.x - sl.uOut.x * sl.coreBack, P.y - sl.uOut.y * sl.coreBack, P.z - sl.uOut.z * sl.coreBack, crossR);
-            }
-          }
-          const ensureSpan = (lo, hi, minSpan = 0.04) => {
-            const span = hi - lo;
-            if (span >= minSpan) return [lo, hi];
-            const d = (minSpan - span) * 0.5;
-            return [lo - d, hi + d];
-          };
-          [minX, maxX] = ensureSpan(minX, maxX);
-          [minY, maxY] = ensureSpan(minY, maxY);
-          [minZ, maxZ] = ensureSpan(minZ, maxZ);
-          bounds = { minX, maxX, minY, maxY, minZ, maxZ };
         }
+        const ensureSpan = (lo, hi, minSpan = 0.04) => {
+          const span = hi - lo;
+          if (span >= minSpan) return [lo, hi];
+          const d = (minSpan - span) * 0.5;
+          return [lo - d, hi + d];
+        };
+        [minX, maxX] = ensureSpan(minX, maxX);
+        [minY, maxY] = ensureSpan(minY, maxY);
+        [minZ, maxZ] = ensureSpan(minZ, maxZ);
+        bounds = { minX, maxX, minY, maxY, minZ, maxZ };
+      }
 
-        const evalOuter = (x, y, z) => ShellGenerator._evalOuterSDF(x, y, z, desc, blendR);
+      const evalOuter = (x, y, z) => ShellGenerator._evalOuterSDF(x, y, z, desc, blendR);
 
-        const outerMesh = ShellGenerator._extractSurfaceNetsSparse(bounds, res, evalOuter, 0, 1.75);
-        const verts = outerMesh.verts;
-        let tris = outerMesh.tris;
-        const smoothPasses = skipEpoxy ? 7 : (res >= 100 ? 9 : 8);
-        ShellGenerator._smoothAndProject(verts, tris, evalOuter, 0, smoothPasses);
+      const outerMesh = ShellGenerator._extractSurfaceNetsSparse(bounds, res, evalOuter, 0, 1.75);
+      const verts = outerMesh.verts;
+      let tris = outerMesh.tris;
+      const smoothPasses = opts.smoothPasses !== undefined
+        ? opts.smoothPasses
+        : (skipEpoxy ? 14 : (res >= 100 ? 12 : 10));
+      ShellGenerator._smoothAndProject(verts, tris, evalOuter, 0, smoothPasses);
 
-        const sleeveRimLoops = [];
-        for (const sl of desc.sleeves) {
-          const clipped = ShellGenerator._clipBullnoseWoodSocket(verts, tris, desc, sl, 0.00025);
-          tris = clipped.tris;
-          sleeveRimLoops.push({ sl, edges: clipped.rimEdges });
+      const sleeveRimLoops = [];
+      for (const sl of desc.sleeves) {
+        const clipped = ShellGenerator._clipBullnoseWoodSocket(verts, tris, desc, sl, 0.00025);
+        tris = clipped.tris;
+        sleeveRimLoops.push({ sl, edges: clipped.rimEdges });
+      }
+
+      const keptTris = typeof ShellGenerator._makeManifoldOpenSurface === 'function'
+        ? ShellGenerator._makeManifoldOpenSurface(verts, tris)
+        : tris;
+
+      const vCount = verts.length / 3;
+      const outerNormals = new Float32Array(vCount * 3);
+      for (let vi = 0; vi < vCount; vi++) {
+        const i3 = vi * 3;
+        const g = ShellGenerator._evalOuterGrad(verts[i3], verts[i3 + 1], verts[i3 + 2], desc, blendR);
+        outerNormals[i3] = g.x; outerNormals[i3 + 1] = g.y; outerNormals[i3 + 2] = g.z;
+      }
+
+      // Topological vertex-normal smoothing removes subtle voxel/gradient banding in glossy HDR reflections
+      const smoothNormalPasses = opts.smoothNormalPasses !== undefined
+        ? opts.smoothNormalPasses
+        : (skipEpoxy ? 5 : 3);
+      if (smoothNormalPasses > 0 && keptTris.length >= 3) {
+        const adjSets = Array.from({ length: vCount }, () => new Set());
+        for (let i = 0; i < keptTris.length; i += 3) {
+          const a = keptTris[i], b = keptTris[i + 1], c = keptTris[i + 2];
+          adjSets[a].add(b); adjSets[a].add(c);
+          adjSets[b].add(a); adjSets[b].add(c);
+          adjSets[c].add(a); adjSets[c].add(b);
         }
-
-        const keptTris = typeof ShellGenerator._makeManifoldOpenSurface === 'function'
-          ? ShellGenerator._makeManifoldOpenSurface(verts, tris)
-          : tris;
-
-        const vCount = verts.length / 3;
-        const outerNormals = new Float32Array(vCount * 3);
-        for (let vi = 0; vi < vCount; vi++) {
-          const i3 = vi * 3;
-          const g = ShellGenerator._evalOuterGrad(verts[i3], verts[i3 + 1], verts[i3 + 2], desc, blendR);
-          outerNormals[i3] = g.x; outerNormals[i3 + 1] = g.y; outerNormals[i3 + 2] = g.z;
-        }
-
-        let epoxyGeo = null;
-        let hollowEpoxy = { outerTris: 0, innerTris: 0, hollowVolCm3: 0, socketStats: [] };
-        let coreCm3 = 0, woodInNodeCm3 = 0, voxEpoxyMl = 0;
-
-        if (!skipEpoxy) {
-          const epoxyInset = desc.wall + 0.00045;
-          const eVerts = new Float32Array((vCount + sleeveRimLoops.length) * 3);
-          const eNormals = new Float32Array((vCount + sleeveRimLoops.length) * 3);
+        const nAdj = adjSets.map(s => Array.from(s));
+        const nTmp = new Float32Array(outerNormals.length);
+        for (let pass = 0; pass < smoothNormalPasses; pass++) {
           for (let vi = 0; vi < vCount; vi++) {
             const i3 = vi * 3;
-            eVerts[i3]     = verts[i3]     - outerNormals[i3]     * epoxyInset;
-            eVerts[i3 + 1] = verts[i3 + 1] - outerNormals[i3 + 1] * epoxyInset;
-            eVerts[i3 + 2] = verts[i3 + 2] - outerNormals[i3 + 2] * epoxyInset;
-            eNormals[i3]     = outerNormals[i3];
-            eNormals[i3 + 1] = outerNormals[i3 + 1];
-            eNormals[i3 + 2] = outerNormals[i3 + 2];
-          }
-
-          const eBodyTris = keptTris.slice();
-          hollowEpoxy = ShellGenerator._buildHollowEpoxyGeometry(
-            THREE, desc, eVerts, eNormals, eBodyTris, sleeveRimLoops, cutItemsById, epoxyInset
-          );
-          epoxyGeo = hollowEpoxy.epoxyGeo;
-
-          const eCapTris = [];
-          for (let li = 0; li < sleeveRimLoops.length; li++) {
-            const { edges } = sleeveRimLoops[li];
-            if (edges.length < 3) continue;
-            let cx = 0, cy = 0, cz = 0;
-            for (let k = 0; k < edges.length; k++) {
-              const i3 = edges[k][0] * 3;
-              cx += eVerts[i3]; cy += eVerts[i3 + 1]; cz += eVerts[i3 + 2];
+            const nb = nAdj[vi];
+            if (!nb.length) {
+              nTmp[i3] = outerNormals[i3];
+              nTmp[i3 + 1] = outerNormals[i3 + 1];
+              nTmp[i3 + 2] = outerNormals[i3 + 2];
+              continue;
             }
-            const inv = 1 / edges.length;
-            const cIdx = vCount + li;
-            eVerts[cIdx * 3] = cx * inv; eVerts[cIdx * 3 + 1] = cy * inv; eVerts[cIdx * 3 + 2] = cz * inv;
-            for (let k = 0; k < edges.length; k++) {
-              eCapTris.push(cIdx, edges[k][1], edges[k][0]);
+            let sx = 0, sy = 0, sz = 0;
+            for (let k = 0; k < nb.length; k++) {
+              const j3 = nb[k] * 3;
+              sx += outerNormals[j3];
+              sy += outerNormals[j3 + 1];
+              sz += outerNormals[j3 + 2];
             }
+            const inv = 1 / nb.length;
+            let nx = outerNormals[i3] * 0.52 + sx * inv * 0.48;
+            let ny = outerNormals[i3 + 1] * 0.52 + sy * inv * 0.48;
+            let nz = outerNormals[i3 + 2] * 0.52 + sz * inv * 0.48;
+            const nl = Math.hypot(nx, ny, nz);
+            if (nl > 1e-6) { nx /= nl; ny /= nl; nz /= nl; }
+            nTmp[i3] = nx; nTmp[i3 + 1] = ny; nTmp[i3 + 2] = nz;
           }
+          outerNormals.set(nTmp);
+        }
+      }
 
-          const coreMetrics = ShellGenerator._meshVolumeAndArea(eVerts, [...eBodyTris, ...eCapTris]);
-          let woodInCoreVol = 0;
-          if (cutItemsById) {
-            const polys = desc.sleeves.map(sl => cutItemsById.get(sl.strut.id)?.poly).filter(Boolean);
-            const sRes = 26;
-            const sdx = (bounds.maxX - bounds.minX) / sRes;
-            const sdy = (bounds.maxY - bounds.minY) / sRes;
-            const sdz = (bounds.maxZ - bounds.minZ) / sRes;
-            let coreVox = 0, woodVox = 0;
-            for (let iz = 0; iz < sRes; iz++) {
-              const wz = bounds.minZ + (iz + 0.5) * sdz;
-              for (let iy = 0; iy < sRes; iy++) {
-                const wy = bounds.minY + (iy + 0.5) * sdy;
-                for (let ix = 0; ix < sRes; ix++) {
-                  const wx = bounds.minX + (ix + 0.5) * sdx;
-                  if (evalOuter(wx, wy, wz) <= -desc.wall) {
-                    coreVox++;
-                    for (let p = 0; p < polys.length; p++) {
-                      if (ShellGenerator._pointInsidePoly(wx, wy, wz, polys[p])) {
-                        woodVox++;
-                        break;
-                      }
+      let epoxyGeo = null;
+      let hollowEpoxy = { outerTris: 0, innerTris: 0, hollowVolCm3: 0, socketStats: [] };
+      let coreCm3 = 0, woodInNodeCm3 = 0, voxEpoxyMl = 0;
+
+      if (!skipEpoxy) {
+        const epoxyInset = desc.wall + 0.00045;
+        const eVerts = new Float32Array((vCount + sleeveRimLoops.length) * 3);
+        const eNormals = new Float32Array((vCount + sleeveRimLoops.length) * 3);
+        for (let vi = 0; vi < vCount; vi++) {
+          const i3 = vi * 3;
+          eVerts[i3]     = verts[i3]     - outerNormals[i3]     * epoxyInset;
+          eVerts[i3 + 1] = verts[i3 + 1] - outerNormals[i3 + 1] * epoxyInset;
+          eVerts[i3 + 2] = verts[i3 + 2] - outerNormals[i3 + 2] * epoxyInset;
+          eNormals[i3]     = outerNormals[i3];
+          eNormals[i3 + 1] = outerNormals[i3 + 1];
+          eNormals[i3 + 2] = outerNormals[i3 + 2];
+        }
+
+        const eBodyTris = keptTris.slice();
+        hollowEpoxy = ShellGenerator._buildHollowEpoxyGeometry(
+          THREE, desc, eVerts, eNormals, eBodyTris, sleeveRimLoops, cutItemsById, epoxyInset
+        );
+        epoxyGeo = hollowEpoxy.epoxyGeo;
+
+        const eCapTris = [];
+        for (let li = 0; li < sleeveRimLoops.length; li++) {
+          const { edges } = sleeveRimLoops[li];
+          if (edges.length < 3) continue;
+          let cx = 0, cy = 0, cz = 0;
+          for (let k = 0; k < edges.length; k++) {
+            const i3 = edges[k][0] * 3;
+            cx += eVerts[i3]; cy += eVerts[i3 + 1]; cz += eVerts[i3 + 2];
+          }
+          const inv = 1 / edges.length;
+          const cIdx = vCount + li;
+          eVerts[cIdx * 3] = cx * inv; eVerts[cIdx * 3 + 1] = cy * inv; eVerts[cIdx * 3 + 2] = cz * inv;
+          for (let k = 0; k < edges.length; k++) {
+            eCapTris.push(cIdx, edges[k][1], edges[k][0]);
+          }
+        }
+
+        const coreMetrics = ShellGenerator._meshVolumeAndArea(eVerts, [...eBodyTris, ...eCapTris]);
+        let woodInCoreVol = 0;
+        if (cutItemsById) {
+          const polys = desc.sleeves.map(sl => cutItemsById.get(sl.strut.id)?.poly).filter(Boolean);
+          const sRes = 26;
+          const sdx = (bounds.maxX - bounds.minX) / sRes;
+          const sdy = (bounds.maxY - bounds.minY) / sRes;
+          const sdz = (bounds.maxZ - bounds.minZ) / sRes;
+          let coreVox = 0, woodVox = 0;
+          for (let iz = 0; iz < sRes; iz++) {
+            const wz = bounds.minZ + (iz + 0.5) * sdz;
+            for (let iy = 0; iy < sRes; iy++) {
+              const wy = bounds.minY + (iy + 0.5) * sdy;
+              for (let ix = 0; ix < sRes; ix++) {
+                const wx = bounds.minX + (ix + 0.5) * sdx;
+                if (evalOuter(wx, wy, wz) <= -desc.wall) {
+                  coreVox++;
+                  for (let p = 0; p < polys.length; p++) {
+                    if (ShellGenerator._pointInsidePoly(wx, wy, wz, polys[p])) {
+                      woodVox++;
+                      break;
                     }
                   }
                 }
               }
             }
-            if (coreVox > 0) woodInCoreVol = coreMetrics.vol * (woodVox / coreVox);
           }
-          coreCm3 = +(coreMetrics.vol * 1e6).toFixed(2);
-          woodInNodeCm3 = +(woodInCoreVol * 1e6).toFixed(2);
-          voxEpoxyMl = +Math.max(0.5, coreCm3 - woodInNodeCm3).toFixed(1);
+          if (coreVox > 0) woodInCoreVol = coreMetrics.vol * (woodVox / coreVox);
         }
-
-        const solidVerts = new Float32Array(vCount * 2 * 3);
-        solidVerts.set(verts, 0);
-        for (let vi = 0; vi < vCount; vi++) {
-          const i3 = vi * 3;
-          const off = (vCount + vi) * 3;
-          solidVerts[off]     = verts[i3]     - outerNormals[i3]     * desc.wall;
-          solidVerts[off + 1] = verts[i3 + 1] - outerNormals[i3 + 1] * desc.wall;
-          solidVerts[off + 2] = verts[i3 + 2] - outerNormals[i3 + 2] * desc.wall;
-        }
-
-        const dirEdgeCount = new Map();
-        for (let i = 0; i < keptTris.length; i += 3) {
-          const a = keptTris[i], b = keptTris[i + 1], c = keptTris[i + 2];
-          for (const [u, v] of [[a, b], [b, c], [c, a]]) {
-            const k = `${u}_${v}`;
-            dirEdgeCount.set(k, (dirEdgeCount.get(k) || 0) + 1);
-          }
-        }
-
-        const innerTris = [];
-        const rimTris = [];
-        const emittedRim = new Set();
-        for (let i = 0; i < keptTris.length; i += 3) {
-          const a = keptTris[i], b = keptTris[i + 1], c = keptTris[i + 2];
-          innerTris.push(vCount + a, vCount + c, vCount + b);
-          for (const [u, v] of [[a, b], [b, c], [c, a]]) {
-            const uk = `${u}_${v}`;
-            if (!dirEdgeCount.has(`${v}_${u}`) && !emittedRim.has(uk)) {
-              emittedRim.add(uk);
-              rimTris.push(u, vCount + u, vCount + v, u, vCount + v, v);
-            }
-          }
-        }
-
-        const allSolidTris = [...keptTris, ...innerTris, ...rimTris];
-        const manifoldInfo = skipEpoxy ? { openEdges: 0, nonManifoldEdges: 0, manifold: true } : ShellGenerator._checkManifold(allSolidTris);
-        const shellGeo = ShellGenerator._buildSmoothShellGeometry(THREE, solidVerts, keptTris, innerTris, rimTris, outerNormals);
-
-        const shellMetrics = skipEpoxy ? { vol: 0, signedVol: 1 } : ShellGenerator._meshVolumeAndArea(solidVerts, allSolidTris);
-        const plasticCm3 = +(shellMetrics.vol * 1e6).toFixed(2);
-        const epoxyMl = hollowEpoxy.hollowVolCm3 > 1 ? hollowEpoxy.hollowVolCm3 : voxEpoxyMl;
-        const totalFillCm3 = plasticCm3 + epoxyMl;
-        const plasticPct = totalFillCm3 > 0 ? +((plasticCm3 / totalFillCm3) * 100).toFixed(1) : 0;
-
-        const vents = skipEpoxy ? [] : desc.sleeves.map((sl) => {
-          const dist = Math.max(0.002, sl.zArcStart - 0.005);
-          const sideAxis = Math.abs(sl.uy.y) >= Math.abs(sl.ux.y) ? sl.uy : sl.ux;
-          const sideSign = sideAxis.y >= 0 ? 1 : -1;
-          const t = Math.max(0, Math.min(1, dist / Math.max(0.004, sl.zArcStart)));
-          const s = t * t * (3 - 2 * t);
-          const localR = sl.rHub * (1 - s) + sl.rArc * s;
-          const sideOff = (sideAxis === sl.uy ? sl.hh : sl.hw) + localR + 0.0005;
-          return {
-            pos: {
-              x: P.x + sl.uOut.x * dist + sideAxis.x * sideSign * sideOff,
-              y: P.y + sl.uOut.y * dist + sideAxis.y * sideSign * sideOff,
-              z: P.z + sl.uOut.z * dist + sideAxis.z * sideSign * sideOff
-            },
-            normal: { x: sideAxis.x * sideSign, y: sideAxis.y * sideSign, z: sideAxis.z * sideSign }
-          };
-        });
-
-        return {
-          nodeIdx,
-          resolution: res,
-          shellGeo,
-          epoxyGeo,
-          evalOuterFn: evalOuter,
-          portPos: null,
-          portDir: null,
-          portRadius: 0,
-          vents,
-          socketStats: hollowEpoxy.socketStats,
-          metrics: {
-            resolution: res,
-            hubMode: desc.hubMode,
-            plasticCm3,
-            epoxyMl,
-            voxEpoxyMl,
-            woodInNodeCm3,
-            coreCm3,
-            plasticPct,
-            rHubMm: +(desc.rHub * 1000).toFixed(1),
-            rArcMm: +(desc.rArc * 1000).toFixed(1),
-            hubSphereRMm: +(desc.hubSphereR * 1000).toFixed(1),
-            coreRMm: +(desc.coreR * 1000).toFixed(1),
-            woodMaxRMm: +(desc.woodMaxR * 1000).toFixed(1),
-            backDistMm: desc.outerBackDist !== null ? +(desc.outerBackDist * 1000).toFixed(1) : null,
-            extendedSleeveCount: extendedCount,
-            stepMm: +(outerMesh.step * 1000).toFixed(2),
-            shellTris: allSolidTris.length / 3,
-            epoxyOuterTris: hollowEpoxy.outerTris,
-            epoxyInnerTris: hollowEpoxy.innerTris,
-            openEdges: manifoldInfo.openEdges,
-            nonManifoldEdges: manifoldInfo.nonManifoldEdges,
-            manifold: manifoldInfo.manifold && shellMetrics.signedVol > 0
-          }
-        };
+        coreCm3 = +(coreMetrics.vol * 1e6).toFixed(2);
+        woodInNodeCm3 = +(woodInCoreVol * 1e6).toFixed(2);
+        voxEpoxyMl = +Math.max(0.5, coreCm3 - woodInNodeCm3).toFixed(1);
       }
+
+      const solidVerts = new Float32Array(vCount * 2 * 3);
+      solidVerts.set(verts, 0);
+      for (let vi = 0; vi < vCount; vi++) {
+        const i3 = vi * 3;
+        const off = (vCount + vi) * 3;
+        solidVerts[off]     = verts[i3]     - outerNormals[i3]     * desc.wall;
+        solidVerts[off + 1] = verts[i3 + 1] - outerNormals[i3 + 1] * desc.wall;
+        solidVerts[off + 2] = verts[i3 + 2] - outerNormals[i3 + 2] * desc.wall;
+      }
+
+      const dirEdgeCount = new Map();
+      for (let i = 0; i < keptTris.length; i += 3) {
+        const a = keptTris[i], b = keptTris[i + 1], c = keptTris[i + 2];
+        for (const [u, v] of [[a, b], [b, c], [c, a]]) {
+          const k = `${u}_${v}`;
+          dirEdgeCount.set(k, (dirEdgeCount.get(k) || 0) + 1);
+        }
+      }
+
+      const innerTris = [];
+      const rimTris = [];
+      const emittedRim = new Set();
+      for (let i = 0; i < keptTris.length; i += 3) {
+        const a = keptTris[i], b = keptTris[i + 1], c = keptTris[i + 2];
+        innerTris.push(vCount + a, vCount + c, vCount + b);
+        for (const [u, v] of [[a, b], [b, c], [c, a]]) {
+          const uk = `${u}_${v}`;
+          if (!dirEdgeCount.has(`${v}_${u}`) && !emittedRim.has(uk)) {
+            emittedRim.add(uk);
+            rimTris.push(u, vCount + u, vCount + v, u, vCount + v, v);
+          }
+        }
+      }
+
+      const allSolidTris = [...keptTris, ...innerTris, ...rimTris];
+      const manifoldInfo = skipEpoxy ? { openEdges: 0, nonManifoldEdges: 0, manifold: true } : ShellGenerator._checkManifold(allSolidTris);
+      const shellGeo = ShellGenerator._buildSmoothShellGeometry(THREE, solidVerts, keptTris, innerTris, rimTris, outerNormals);
+
+      const shellMetrics = skipEpoxy ? { vol: 0, signedVol: 1 } : ShellGenerator._meshVolumeAndArea(solidVerts, allSolidTris);
+      const plasticCm3 = +(shellMetrics.vol * 1e6).toFixed(2);
+      const epoxyMl = hollowEpoxy.hollowVolCm3 > 1 ? hollowEpoxy.hollowVolCm3 : voxEpoxyMl;
+      const totalFillCm3 = plasticCm3 + epoxyMl;
+      const plasticPct = totalFillCm3 > 0 ? +((plasticCm3 / totalFillCm3) * 100).toFixed(1) : 0;
+
+      const vents = skipEpoxy ? [] : desc.sleeves.map((sl) => {
+        const dist = Math.max(0.002, sl.zArcStart - 0.005);
+        const sideAxis = Math.abs(sl.uy.y) >= Math.abs(sl.ux.y) ? sl.uy : sl.ux;
+        const sideSign = sideAxis.y >= 0 ? 1 : -1;
+        const t = Math.max(0, Math.min(1, dist / Math.max(0.004, sl.zArcStart)));
+        const s = t * t * (3 - 2 * t);
+        const localR = sl.rHub * (1 - s) + sl.rArc * s;
+        const sideOff = (sideAxis === sl.uy ? sl.hh : sl.hw) + localR + 0.0005;
+        return {
+          pos: {
+            x: P.x + sl.uOut.x * dist + sideAxis.x * sideSign * sideOff,
+            y: P.y + sl.uOut.y * dist + sideAxis.y * sideSign * sideOff,
+            z: P.z + sl.uOut.z * dist + sideAxis.z * sideSign * sideOff
+          },
+          normal: { x: sideAxis.x * sideSign, y: sideAxis.y * sideSign, z: sideAxis.z * sideSign }
+        };
+      });
+
+      return {
+        nodeIdx,
+        resolution: res,
+        shellGeo,
+        epoxyGeo,
+        evalOuterFn: evalOuter,
+        portPos: null,
+        portDir: null,
+        portRadius: 0,
+        vents,
+        socketStats: hollowEpoxy.socketStats,
+        metrics: {
+          resolution: res,
+          hubMode: desc.hubMode,
+          plasticCm3,
+          epoxyMl,
+          voxEpoxyMl,
+          woodInNodeCm3,
+          coreCm3,
+          plasticPct,
+          rHubMm: +(desc.rHub * 1000).toFixed(1),
+          rArcMm: +(desc.rArc * 1000).toFixed(1),
+          hubSphereRMm: +(desc.hubSphereR * 1000).toFixed(1),
+          coreRMm: +(desc.coreR * 1000).toFixed(1),
+          woodMaxRMm: +(desc.woodMaxR * 1000).toFixed(1),
+          backDistMm: desc.outerBackDist !== null ? +(desc.outerBackDist * 1000).toFixed(1) : null,
+          extendedSleeveCount: extendedCount,
+          stepMm: +(outerMesh.step * 1000).toFixed(2),
+          shellTris: allSolidTris.length / 3,
+          epoxyOuterTris: hollowEpoxy.outerTris,
+          epoxyInnerTris: hollowEpoxy.innerTris,
+          openEdges: manifoldInfo.openEdges,
+          nonManifoldEdges: manifoldInfo.nonManifoldEdges,
+          manifold: manifoldInfo.manifold && shellMetrics.signedVol > 0
+        }
+      };
+    }
   static buildBinarySTL(geom, scaleToMm = 1000) {
     const pos = geom.getAttribute('position');
     const idx = geom.getIndex();

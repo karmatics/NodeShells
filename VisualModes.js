@@ -7,135 +7,156 @@
 class VisualModes {
 
   static PRESETS = {
-      gem: {
-        id: 'gem',
-        label: '💎 Gem',
-        title: 'Glowing ruby gem shells over warm walnut timber',
-        backdrop: 'obsidian',
-        shellShading: 'gem',
-        woodShading: 'wood',
-        shellWire: false,
-        epoxyWire: false,
-        woodWire: false,
-        showEdges: false,
-        showShell: true,
-        showEpoxy: false,
-        showStruts: true,
-        shellOpacity: 0.88,
-        epoxyOpacity: 0.85,
-        xray: false,
-        showNormals: false,
-        showGrid: true,
-        explodeMm: 0
-      },
-      amberblue: {
-        id: 'amberblue',
-        label: '💠 Glow X-Ray',
-        title: 'Translucent cyan-blue shell glowing over warm amber-yellow epoxy core',
-        backdrop: 'obsidian',
-        shellShading: 'xray-glass',
-        woodShading: 'wood',
-        shellWire: false,
-        epoxyWire: false,
-        woodWire: false,
-        showEdges: false,
-        showShell: true,
-        showEpoxy: true,
-        showStruts: true,
-        shellOpacity: 0.42,
-        epoxyOpacity: 0.96,
-        xray: false,
-        showNormals: false,
-        showGrid: true,
-        explodeMm: 0
-      },
-      blueprint: {
-        id: 'blueprint',
-        label: '📐 Blueprint',
-        title: 'Engineering blueprint with crisp crease lines and shell triangle mesh',
-        backdrop: 'blueprint',
-        shellShading: 'blueprint',
-        woodShading: 'blueprint',
-        shellWire: true,
-        epoxyWire: false,
-        woodWire: false,
-        wireColor: '#7dd3fc',
-        wireOpacity: 0.52,
-        showEdges: true,
-        showShell: true,
-        showEpoxy: false,
-        showStruts: true,
-        shellOpacity: 0.42,
-        xray: false,
-        showNormals: false,
-        showGrid: true,
-        explodeMm: 0
-      },
-      wireframe: {
-        id: 'wireframe',
-        label: '🕸️ Wire',
-        title: 'Pure triangle wireframe showing shells, hollow epoxy sockets & wood facets',
-        backdrop: 'obsidian',
-        shellShading: 'ghost',
-        woodShading: 'ghost',
-        shellWire: true,
-        epoxyWire: true,
-        woodWire: true,
-        wireColor: '#38bdf8',
-        wireOpacity: 0.78,
-        showEdges: true,
-        showShell: true,
-        showEpoxy: true,
-        showStruts: true,
-        shellOpacity: 0.14,
-        epoxyOpacity: 0.18,
-        xray: true,
-        showNormals: false,
-        showGrid: true,
-        explodeMm: 0
-      },
-      clay: {
-        id: 'clay',
-        label: '🏺 Clay',
-        title: 'Sculptural matte porcelain/terracotta maquette on bright gallery backdrop',
-        backdrop: 'gallery',
-        shellShading: 'clay-terracotta',
-        woodShading: 'clay-plaster',
-        shellWire: false,
-        epoxyWire: false,
-        woodWire: false,
-        showEdges: false,
-        showShell: true,
-        showEpoxy: false,
-        showStruts: true,
-        shellOpacity: 1.0,
-        xray: false,
-        showNormals: false,
-        showGrid: false,
-        explodeMm: 0
-      },
-      exploded: {
-        id: 'exploded',
-        label: '💥 Explode',
-        title: 'Exploded assembly view exposing hollow rectangular epoxy cavities',
-        backdrop: 'obsidian',
-        shellShading: 'gem',
-        woodShading: 'wood',
-        shellWire: false,
-        epoxyWire: false,
-        woodWire: false,
-        showEdges: true,
-        showShell: true,
-        showEpoxy: true,
-        showStruts: true,
-        shellOpacity: 0.42,
-        epoxyOpacity: 0.94,
-        xray: false,
-        showNormals: false,
-        showGrid: true,
-        explodeMm: 52
-      }
-    };
+        candy: {
+          id: 'candy',
+          label: '🍬 Candy',
+          title: 'Non-glowy double-layer gloss: translucent mirror-clearcoat candy glaze over glossy inner epoxy core',
+          backdrop: 'obsidian',
+          shellShading: 'candy-dual',
+          woodShading: 'wood',
+          shellWire: false,
+          epoxyWire: false,
+          woodWire: false,
+          showEdges: false,
+          showShell: true,
+          showEpoxy: true,
+          showStruts: true,
+          shellOpacity: 0.56,
+          epoxyOpacity: 1.0,
+          xray: false,
+          showNormals: false,
+          showGrid: true,
+          explodeMm: 0
+        },
+        gem: {
+          id: 'gem',
+          label: '💎 Gem',
+          title: 'Glowing ruby gem shells over warm walnut timber',
+          backdrop: 'obsidian',
+          shellShading: 'gem',
+          woodShading: 'wood',
+          shellWire: false,
+          epoxyWire: false,
+          woodWire: false,
+          showEdges: false,
+          showShell: true,
+          showEpoxy: false,
+          showStruts: true,
+          shellOpacity: 0.88,
+          epoxyOpacity: 0.85,
+          xray: false,
+          showNormals: false,
+          showGrid: true,
+          explodeMm: 0
+        },
+        amberblue: {
+          id: 'amberblue',
+          label: '💠 Glow X-Ray',
+          title: 'Translucent cyan-blue shell glowing over warm amber-yellow epoxy core',
+          backdrop: 'obsidian',
+          shellShading: 'xray-glass',
+          woodShading: 'wood',
+          shellWire: false,
+          epoxyWire: false,
+          woodWire: false,
+          showEdges: false,
+          showShell: true,
+          showEpoxy: true,
+          showStruts: true,
+          shellOpacity: 0.42,
+          epoxyOpacity: 0.96,
+          xray: false,
+          showNormals: false,
+          showGrid: true,
+          explodeMm: 0
+        },
+        blueprint: {
+          id: 'blueprint',
+          label: '📐 Blueprint',
+          title: 'Engineering blueprint with crisp crease lines and shell triangle mesh',
+          backdrop: 'blueprint',
+          shellShading: 'blueprint',
+          woodShading: 'blueprint',
+          shellWire: true,
+          epoxyWire: false,
+          woodWire: false,
+          wireColor: '#7dd3fc',
+          wireOpacity: 0.52,
+          showEdges: true,
+          showShell: true,
+          showEpoxy: false,
+          showStruts: true,
+          shellOpacity: 0.42,
+          xray: false,
+          showNormals: false,
+          showGrid: true,
+          explodeMm: 0
+        },
+        wireframe: {
+          id: 'wireframe',
+          label: '🕸️ Wire',
+          title: 'Pure triangle wireframe showing shells, hollow epoxy sockets & wood facets',
+          backdrop: 'obsidian',
+          shellShading: 'ghost',
+          woodShading: 'ghost',
+          shellWire: true,
+          epoxyWire: true,
+          woodWire: true,
+          wireColor: '#38bdf8',
+          wireOpacity: 0.78,
+          showEdges: true,
+          showShell: true,
+          showEpoxy: true,
+          showStruts: true,
+          shellOpacity: 0.14,
+          epoxyOpacity: 0.18,
+          xray: true,
+          showNormals: false,
+          showGrid: true,
+          explodeMm: 0
+        },
+        clay: {
+          id: 'clay',
+          label: '🏺 Clay',
+          title: 'Sculptural matte porcelain/terracotta maquette on bright gallery backdrop',
+          backdrop: 'gallery',
+          shellShading: 'clay-terracotta',
+          woodShading: 'clay-plaster',
+          shellWire: false,
+          epoxyWire: false,
+          woodWire: false,
+          showEdges: false,
+          showShell: true,
+          showEpoxy: false,
+          showStruts: true,
+          shellOpacity: 1.0,
+          xray: false,
+          showNormals: false,
+          showGrid: false,
+          explodeMm: 0
+        },
+        exploded: {
+          id: 'exploded',
+          label: '💥 Explode',
+          title: 'Exploded assembly view exposing hollow rectangular epoxy cavities',
+          backdrop: 'obsidian',
+          shellShading: 'candy-dual',
+          woodShading: 'wood',
+          shellWire: false,
+          epoxyWire: false,
+          woodWire: false,
+          showEdges: true,
+          showShell: true,
+          showEpoxy: true,
+          showStruts: true,
+          shellOpacity: 0.44,
+          epoxyOpacity: 0.96,
+          xray: false,
+          showNormals: false,
+          showGrid: true,
+          explodeMm: 52
+        }
+      };
   static BACKDROPS = {
     obsidian: {
       label: 'Obsidian Studio',
@@ -197,162 +218,168 @@ class VisualModes {
     }
   }
 
-  /**
-   * Builds a specialized inspection/showcase shell material (zebra, normal, clay, blueprint, xray-glass, ghost).
-   * Returns null if caller should keep standard TrussRenderer._makeShellMaterial.
-   */
   static makeShellMaterial(THREE, shading, opts = {}) {
-    if (!shading || shading === 'gem' || shading === 'gloss' || shading === 'frosted') return null;
-    const opacity = opts.shellOpacity !== undefined ? opts.shellOpacity : 1.0;
-    const isCutaway = !!opts.isCutaway;
-    const clipPlanes = opts.clippingPlanes || [];
-    const zebraFreq = opts.zebraFreq !== undefined ? opts.zebraFreq : 16;
-    const side = isCutaway ? THREE.DoubleSide : THREE.FrontSide;
-    const MatCls = THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial;
+      if (!shading || shading === 'gem' || shading === 'gloss' || shading === 'frosted') return null;
+      if (shading === 'candy-dual' && typeof CinemaFX !== 'undefined' && CinemaFX.createDoubleLayerCandyMaterials) {
+        const pair = CinemaFX.createDoubleLayerCandyMaterials(THREE, {
+          shellColor: opts.shellColor || '#d91636',
+          shellOpacity: opts.shellOpacity !== undefined ? opts.shellOpacity : 0.56,
+          isCutaway: !!opts.isCutaway,
+          clippingPlanes: opts.clippingPlanes || []
+        });
+        pair.epoxyMat.dispose();
+        pair.epoxyInnerMat.dispose();
+        return pair.shellMat;
+      }
 
-    if (shading === 'normal') {
-      return new THREE.MeshNormalMaterial({
-        flatShading: false,
-        transparent: opacity < 0.99,
-        opacity,
-        depthWrite: opacity >= 0.95,
-        side,
-        clippingPlanes: clipPlanes,
-        polygonOffset: true,
-        polygonOffsetFactor: 1,
-        polygonOffsetUnits: 1
-      });
+      const opacity = opts.shellOpacity !== undefined ? opts.shellOpacity : 1.0;
+      const isCutaway = !!opts.isCutaway;
+      const clipPlanes = opts.clippingPlanes || [];
+      const zebraFreq = opts.zebraFreq !== undefined ? opts.zebraFreq : 16;
+      const side = isCutaway ? THREE.DoubleSide : THREE.FrontSide;
+      const MatCls = THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial;
+
+      if (shading === 'normal') {
+        return new THREE.MeshNormalMaterial({
+          flatShading: false,
+          transparent: opacity < 0.99,
+          opacity,
+          depthWrite: opacity >= 0.95,
+          side,
+          clippingPlanes: clipPlanes,
+          polygonOffset: true,
+          polygonOffsetFactor: 1,
+          polygonOffsetUnits: 1
+        });
+      }
+
+      if (shading === 'zebra') {
+        const mat = new MatCls({
+          color: 0xffffff,
+          roughness: 0.08,
+          metalness: 0.15,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.03,
+          transparent: opacity < 0.99,
+          opacity,
+          depthWrite: opacity >= 0.95,
+          side,
+          clippingPlanes: clipPlanes,
+          polygonOffset: true,
+          polygonOffsetFactor: 1,
+          polygonOffsetUnits: 1
+        });
+        const zUniforms = { uZebraFreq: { value: Number(zebraFreq) } };
+        mat.userData.zebraUniforms = zUniforms;
+        mat.customProgramCacheKey = () => 'nodeshells-zebra-v1';
+        mat.onBeforeCompile = (shader) => {
+          Object.assign(shader.uniforms, zUniforms);
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', `
+              #include <common>
+              uniform float uZebraFreq;
+            `)
+            .replace('#include <dithering_fragment>', `
+              vec3 zV = normalize(vViewPosition);
+              vec3 zN = normalize(normal);
+              vec3 zR = reflect(-zV, zN);
+              float phase = (zR.y + zR.x * 0.22 + zR.z * 0.08) * uZebraFreq;
+              float sVal = sin(phase);
+              float band = smoothstep(-0.14, 0.14, sVal);
+              vec3 darkBand = vec3(0.06, 0.08, 0.12);
+              vec3 brightBand = vec3(0.98, 0.96, 0.91);
+              float fres = pow(1.0 - abs(dot(zN, zV)), 2.8);
+              vec3 zCol = mix(darkBand, brightBand, band);
+              zCol += vec3(0.30, 0.62, 0.95) * fres * 0.32;
+              gl_FragColor.rgb = zCol;
+              #include <dithering_fragment>
+            `);
+        };
+        return mat;
+      }
+
+      if (shading === 'clay-terracotta') {
+        return new MatCls({
+          color: 0xc96b4b,
+          roughness: 0.78,
+          metalness: 0.0,
+          clearcoat: 0.06,
+          clearcoatRoughness: 0.75,
+          transparent: opacity < 0.99,
+          opacity,
+          depthWrite: opacity >= 0.95,
+          side,
+          clippingPlanes: clipPlanes,
+          polygonOffset: true,
+          polygonOffsetFactor: 1,
+          polygonOffsetUnits: 1
+        });
+      }
+
+      if (shading === 'blueprint') {
+        return new MatCls({
+          color: 0x1d4ed8,
+          emissive: 0x0ea5e9,
+          emissiveIntensity: 0.18,
+          roughness: 0.45,
+          metalness: 0.05,
+          transparent: true,
+          opacity: Math.min(0.92, opacity),
+          depthWrite: false,
+          side,
+          clippingPlanes: clipPlanes,
+          polygonOffset: true,
+          polygonOffsetFactor: 1,
+          polygonOffsetUnits: 1
+        });
+      }
+
+      if (shading === 'xray-glass') {
+        const mat = new MatCls({
+          color: 0x38bdf8,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.15,
+          roughness: 0.08,
+          metalness: 0.0,
+          clearcoat: 0.9,
+          transparent: true,
+          opacity: Math.min(0.85, opacity),
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          clippingPlanes: clipPlanes
+        });
+        mat.customProgramCacheKey = () => 'nodeshells-xray-glass-v1';
+        mat.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <dithering_fragment>', `
+              vec3 xV = normalize(vViewPosition);
+              vec3 xN = normalize(normal);
+              float ndv = abs(dot(xN, xV));
+              float fres = pow(1.0 - ndv, 2.0);
+              gl_FragColor.rgb = mix(vec3(0.04, 0.36, 0.56), vec3(0.55, 0.95, 1.0), fres);
+              gl_FragColor.a = clamp(0.08 + fres * 0.78, 0.06, 0.92);
+              #include <dithering_fragment>
+            `);
+        };
+        return mat;
+      }
+
+      if (shading === 'ghost') {
+        return new THREE.MeshBasicMaterial({
+          color: 0x0b1727,
+          transparent: true,
+          opacity: Math.min(0.45, opacity),
+          depthWrite: false,
+          side,
+          clippingPlanes: clipPlanes,
+          polygonOffset: true,
+          polygonOffsetFactor: 1,
+          polygonOffsetUnits: 1
+        });
+      }
+
+      return null;
     }
-
-    if (shading === 'zebra') {
-      const mat = new MatCls({
-        color: 0xffffff,
-        roughness: 0.08,
-        metalness: 0.15,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.03,
-        transparent: opacity < 0.99,
-        opacity,
-        depthWrite: opacity >= 0.95,
-        side,
-        clippingPlanes: clipPlanes,
-        polygonOffset: true,
-        polygonOffsetFactor: 1,
-        polygonOffsetUnits: 1
-      });
-      const zUniforms = { uZebraFreq: { value: Number(zebraFreq) } };
-      mat.userData.zebraUniforms = zUniforms;
-      mat.customProgramCacheKey = () => 'nodeshells-zebra-v1';
-      mat.onBeforeCompile = (shader) => {
-        Object.assign(shader.uniforms, zUniforms);
-        shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', `
-            #include <common>
-            uniform float uZebraFreq;
-          `)
-          .replace('#include <dithering_fragment>', `
-            vec3 zV = normalize(vViewPosition);
-            vec3 zN = normalize(normal);
-            vec3 zR = reflect(-zV, zN);
-            float phase = (zR.y + zR.x * 0.22 + zR.z * 0.08) * uZebraFreq;
-            float sVal = sin(phase);
-            float band = smoothstep(-0.14, 0.14, sVal);
-            vec3 darkBand = vec3(0.06, 0.08, 0.12);
-            vec3 brightBand = vec3(0.98, 0.96, 0.91);
-            float fres = pow(1.0 - abs(dot(zN, zV)), 2.8);
-            vec3 zCol = mix(darkBand, brightBand, band);
-            // Subtle warm gold rim light for sculptural clarity
-            zCol += vec3(0.30, 0.62, 0.95) * fres * 0.32;
-            gl_FragColor.rgb = zCol;
-            #include <dithering_fragment>
-          `);
-      };
-      return mat;
-    }
-
-    if (shading === 'clay-terracotta') {
-      return new MatCls({
-        color: 0xc96b4b,
-        roughness: 0.78,
-        metalness: 0.0,
-        clearcoat: 0.06,
-        clearcoatRoughness: 0.75,
-        transparent: opacity < 0.99,
-        opacity,
-        depthWrite: opacity >= 0.95,
-        side,
-        clippingPlanes: clipPlanes,
-        polygonOffset: true,
-        polygonOffsetFactor: 1,
-        polygonOffsetUnits: 1
-      });
-    }
-
-    if (shading === 'blueprint') {
-      return new MatCls({
-        color: 0x1d4ed8,
-        emissive: 0x0ea5e9,
-        emissiveIntensity: 0.18,
-        roughness: 0.45,
-        metalness: 0.05,
-        transparent: true,
-        opacity: Math.min(0.92, opacity),
-        depthWrite: false,
-        side,
-        clippingPlanes: clipPlanes,
-        polygonOffset: true,
-        polygonOffsetFactor: 1,
-        polygonOffsetUnits: 1
-      });
-    }
-
-    if (shading === 'xray-glass') {
-      const mat = new MatCls({
-        color: 0x38bdf8,
-        emissive: 0x0284c7,
-        emissiveIntensity: 0.15,
-        roughness: 0.08,
-        metalness: 0.0,
-        clearcoat: 0.9,
-        transparent: true,
-        opacity: Math.min(0.85, opacity),
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        clippingPlanes: clipPlanes
-      });
-      mat.customProgramCacheKey = () => 'nodeshells-xray-glass-v1';
-      mat.onBeforeCompile = (shader) => {
-        shader.fragmentShader = shader.fragmentShader
-          .replace('#include <dithering_fragment>', `
-            vec3 xV = normalize(vViewPosition);
-            vec3 xN = normalize(normal);
-            float ndv = abs(dot(xN, xV));
-            float fres = pow(1.0 - ndv, 2.0);
-            gl_FragColor.rgb = mix(vec3(0.04, 0.36, 0.56), vec3(0.55, 0.95, 1.0), fres);
-            gl_FragColor.a = clamp(0.08 + fres * 0.78, 0.06, 0.92);
-            #include <dithering_fragment>
-          `);
-      };
-      return mat;
-    }
-
-    if (shading === 'ghost') {
-      return new THREE.MeshBasicMaterial({
-        color: 0x0b1727,
-        transparent: true,
-        opacity: Math.min(0.45, opacity),
-        depthWrite: false,
-        side,
-        clippingPlanes: clipPlanes,
-        polygonOffset: true,
-        polygonOffsetFactor: 1,
-        polygonOffsetUnits: 1
-      });
-    }
-
-    return null;
-  }
-
   /**
    * Builds override material for wood struts in non-default visual modes (null = standard WoodMaterial3D).
    */

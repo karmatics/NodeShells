@@ -11,51 +11,51 @@
  *   7. 🎄 Xmas Tree   : Silky pull-back from hero joint revealing the glowing twisted helical Christmas Tree!
  */
 class DemoDirector {
-  static BEATS = [
-    {
-      id: 'bare', label: '1. Bare Tree', start: 0.0, end: 5.5,
-      title: 'Raw Lumber Space-Frame — No Connectors Yet',
-      sub: 'Crisp dimensional walnut lumber & slender craft sticks arranged as a twisted helical tree.',
-      badges: ['Dimensional Lumber', 'Twisted Space-Frame']
-    },
-    {
-      id: 'saw', label: '2. Saw Cuts', start: 5.5, end: 14.5,
-      title: 'CNC Saw Shaping & Precision Miter Fit',
-      sub: 'One raw square board isolated -> 4.4" plunge saw shapes each miter -> beams nest cleanly!',
-      badges: ['Isolated Tip Shaping', 'Zero Shaft Collision', 'Puzzle-Piece Fit']
-    },
-    {
-      id: 'morph', label: '3. Morph', start: 14.5, end: 22.0,
-      title: 'Enclosing Sphere → Sculpted Candy-Gel Sleeves',
-      sub: 'Melting smoothly down onto heavy boards & slender craft sticks with tailored, zero-poke-through collars.',
-      badges: ['Candy-Gel Subsurface', 'Tailored Sleeves']
-    },
-    {
-      id: 'halves', label: '4. Two Halves', start: 22.0, end: 28.0,
-      title: 'Two 3D-Printed Clamshell Halves Snap Shut',
-      sub: 'Two thin-walled shell halves glide around the mitered timber, locking it in a self-aligning 3D jig.',
-      badges: ['2-Piece Clamshell', 'Self-Aligning Jig']
-    },
-    {
-      id: 'xray', label: '5. X-Ray/Wire', start: 28.0, end: 33.5,
-      title: 'Blue Fresnel X-Ray Glass + CAD Wireframe',
-      sub: 'Inspecting the internal structural resin jacket and clean multi-layer surface topology.',
-      badges: ['Fresnel X-Ray', 'CAD Wireframe']
-    },
-    {
-      id: 'inject', label: '6. Inject/Cure', start: 33.5, end: 41.0,
-      title: '2K Epoxy + Wood Dust → Mirror-Gloss Cure',
-      sub: 'Motorized injector pumps amber resin from the nozzle around every beam, curing into a gem.',
-      badges: ['2K Epoxy Injector', 'Clear Formwork → Gem']
-    },
-    {
-      id: 'tree', label: '7. 🎄 Tree Finale', start: 41.0, end: 51.0,
-      title: '🎄 NodeShells — Glowing Twisted Christmas Tree!',
-      sub: 'Pulling gracefully back from the joint to illuminate every twisted helical hub across the tree!',
-      badges: ['16 Sculpted Hubs', 'Swirling Plasma & Candy Glass', 'Space = Pause']
-    }
-  ];
 
+  static BEATS = [
+      {
+        id: 'bare', label: '1. Bare Tree', start: 0.0, end: 5.5,
+        title: 'Raw Lumber Space-Frame — No Connectors Yet',
+        sub: 'Crisp dimensional walnut lumber & slender craft sticks arranged as a twisted helical tree.',
+        badges: ['Dimensional Lumber', 'Twisted Space-Frame']
+      },
+      {
+        id: 'saw', label: '2. Saw Cuts', start: 5.5, end: 14.5,
+        title: 'CNC Saw Shaping & Precision Miter Fit',
+        sub: 'One raw square board isolated -> plunge saw shapes each miter -> beams nest cleanly!',
+        badges: ['Isolated Tip Shaping', 'Zero Shaft Collision', 'Puzzle-Piece Fit']
+      },
+      {
+        id: 'morph', label: '3. Sculpt & Gloss', start: 14.5, end: 22.0,
+        title: 'Sculpted Double-Layer Candy + Epoxy Hub',
+        sub: 'Translucent mirror-gloss outer shell over a glossy amber epoxy core — tailored around heavy boards & slender sticks.',
+        badges: ['Double-Layer Gloss', 'Zero-Glow Physical Depth', 'Tailored Sleeves']
+      },
+      {
+        id: 'halves', label: '4. Two Halves', start: 22.0, end: 28.0,
+        title: 'Two 3D-Printed Clamshell Halves Snap Shut',
+        sub: 'Two thin-walled shell halves glide around the mitered timber, locking it in a self-aligning 3D jig.',
+        badges: ['2-Piece Clamshell', 'Self-Aligning Jig']
+      },
+      {
+        id: 'xray', label: '5. X-Ray/Wire', start: 28.0, end: 33.5,
+        title: 'Blue Fresnel X-Ray Glass + CAD Wireframe',
+        sub: 'Inspecting the internal structural resin jacket and clean multi-layer surface topology.',
+        badges: ['Fresnel X-Ray', 'CAD Wireframe']
+      },
+      {
+        id: 'inject', label: '6. Inject/Cure', start: 33.5, end: 41.0,
+        title: '2K Epoxy + Wood Dust → Double-Layer Gloss Cure',
+        sub: 'Motorized injector pumps amber resin from the nozzle around every beam, curing beneath the clear shell.',
+        badges: ['2K Epoxy Injector', 'Clear Formwork → Gloss']
+      },
+      {
+        id: 'tree', label: '7. 🎄 Tree Finale', start: 41.0, end: 51.0,
+        title: '🎄 NodeShells — Twisted Helical Tree Finale!',
+        sub: 'Pulling gracefully back from the joint to reveal every sculpted double-gloss hub across the tree!',
+        badges: ['16 Sculpted Hubs', 'Double-Layer Candy Glass', 'Space = Pause']
+      }
+    ];
   static TOTAL_DUR = 51.0;
   static SAW_EXPLODE_M = 0.135;
 
@@ -734,53 +734,62 @@ class DemoDirector {
   }
 
   async _bakeHeroMorphSequence(heroIdx) {
-    const ns = this.owner;
-    const THREE = ns.app.THREE;
-    const grp = ns.rootGroup;
-    const shellsGroup = grp?.userData?.shellsGroup;
-    if (!shellsGroup || typeof ShellGenerator === 'undefined') return;
+      const ns = this.owner;
+      const THREE = ns.app.THREE;
+      const grp = ns.rootGroup;
+      const shellsGroup = grp?.userData?.shellsGroup;
+      if (!shellsGroup || typeof ShellGenerator === 'undefined') return;
 
-    const cutMap = grp.userData.cutItemsById || null;
-    const steps = 15;
-    this._morphFrames = [];
-    const morphEpoxy = this._getMorphEpoxy();
+      const cutMap = grp.userData.cutItemsById || null;
+      const steps = 20;
+      this._morphFrames = [];
+      const morphEpoxy = this._getMorphEpoxy();
 
-    for (let i = 0; i < steps; i++) {
-      if (this._cancelRequested) break;
-      const m = i / (steps - 1);
-      if (i === 0) {
-        this._morphFrames.push({ m: 0, mesh: null, geo: null, useHeroMesh: true });
-        continue;
+      const makeGlossRed = () => (
+        typeof CinemaFX !== 'undefined' && CinemaFX.createRichGlossMaterial
+          ? CinemaFX.createRichGlossMaterial(THREE, { color: '#c4121f' })
+          : new (THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial)({
+              color: 0xc4121f, roughness: 0.14, metalness: 0.0,
+              clearcoat: 0.65, clearcoatRoughness: 0.09, envMapIntensity: 1.05
+            })
+      );
+
+      // Smooth pure glossy red sculpted hub sequence (Venice Sunset HDR, zero clear-over-pastel epoxy!)
+      for (let i = 0; i < steps; i++) {
+        if (this._cancelRequested) break;
+        const u = steps > 1 ? i / (steps - 1) : 0;
+        const wave = Math.sin(u * Math.PI);
+        this._showLoader(`Sculpting Glossy Red Hub ${i + 1} / ${steps}…`);
+        await new Promise(r => setTimeout(r, 4));
+        const sh = ShellGenerator.generateNodeShell(THREE, ns.model, heroIdx, {
+          wallThickness: ns.state.wallThicknessMm / 1000,
+          epoxyJacket: morphEpoxy,
+          hubFlare: Math.min(0.68, ns.state.hubFlare + wave * 0.24),
+          sleeveLen: (ns.state.sleeveLenMm + wave * 18) / 1000,
+          sleeveCollar: ns.state.sleeveCollarMm / 1000,
+          blendR: (Math.max(14, ns.state.blendRMm) + wave * 5) / 1000,
+          hubMode: 'shell-first',
+          smoothContinuous: true,
+          resolution: 72,
+          smoothPasses: 16,
+          smoothNormalPasses: 5,
+          skipEpoxy: true,
+          cutItemsById: ns.state.cutEnabled ? cutMap : null
+        });
+        if (!sh || !sh.shellGeo) continue;
+
+        const mat = makeGlossRed();
+        const mesh = new THREE.Mesh(sh.shellGeo, mat);
+        mesh.renderOrder = 6; mesh.visible = false; mesh.raycast = () => {};
+        shellsGroup.add(mesh);
+
+        this._morphFrames.push({
+          m: u, mesh, epMesh: null, geo: sh.shellGeo, epGeo: null,
+          mat, epMat: null, epInnerMat: null,
+          useHeroMesh: false
+        });
       }
-      this._showLoader(`Polishing Liquid Morph ${i} / ${steps - 1}…`);
-      await new Promise(r => setTimeout(r, 4));
-      const res = (i === steps - 1 || i === Math.floor(steps / 2)) ? 62 : 52;
-      const sh = ShellGenerator.generateNodeShell(THREE, ns.model, heroIdx, {
-        wallThickness: ns.state.wallThicknessMm / 1000,
-        epoxyJacket: morphEpoxy,
-        hubFlare: ns.state.hubFlare,
-        sleeveLen: ns.state.sleeveLenMm / 1000,
-        sleeveCollar: ns.state.sleeveCollarMm / 1000,
-        blendR: ns.state.blendRMm / 1000,
-        hubMode: 'sphere-morph',
-        hubMorph: m,
-        hubBackTuck: ns.state.hubBackTuck,
-        hubSpherePad: ns.state.hubSpherePadMm / 1000,
-        resolution: res,
-        skipEpoxy: true,
-        cutItemsById: ns.state.cutEnabled ? cutMap : null
-      });
-      if (!sh || !sh.shellGeo) continue;
-      const mat = typeof CinemaFX !== 'undefined'
-        ? CinemaFX.createCandyGelMaterial(THREE, { color: '#e11d48', opacity: 0.86, glow: 0.78 })
-        : grp.userData.shellMat;
-      const mesh = new THREE.Mesh(sh.shellGeo, mat);
-      mesh.renderOrder = 4; mesh.visible = false; mesh.raycast = () => {};
-      shellsGroup.add(mesh);
-      this._morphFrames.push({ m, mesh, geo: sh.shellGeo, mat: mat !== grp.userData.shellMat ? mat : null, useHeroMesh: false });
     }
-  }
-
   _buildZeroZFightFillMeshes(heroIdx, portWorldPos) {
     const ns = this.owner;
     const THREE = ns.app.THREE;
@@ -1054,94 +1063,95 @@ class DemoDirector {
   }
 
   _disposeDemoProps() {
-    const ns = this.owner;
-    const grp = ns.rootGroup;
-    const baseHeroMat = grp?.userData?.shellMat;
-    const baseEpoxyMat = grp?.userData?.epoxyMat;
+      const ns = this.owner;
+      const grp = ns.rootGroup;
+      const baseHeroMat = grp?.userData?.shellMat;
+      const baseEpoxyMat = grp?.userData?.epoxyMat;
 
-    for (const tl of this._treeLights) ns.app?.scene?.remove(tl);
-    this._treeLights = [];
+      for (const tl of this._treeLights) ns.app?.scene?.remove(tl);
+      this._treeLights = [];
 
-    for (const item of this._otherShellEntries) {
-      if (item.obj) item.obj.material = item.origMat;
-      item.mat?.dispose();
-    }
-    this._otherShellEntries = [];
+      for (const item of this._otherShellEntries) {
+        if (item.obj) item.obj.material = item.origMat;
+        item.mat?.dispose();
+      }
+      this._otherShellEntries = [];
 
-    for (const pe of this._treePlasmaEntries) {
-      if (pe.obj) pe.obj.material = pe.origMat;
-      pe.mat?.dispose();
-    }
-    this._treePlasmaEntries = [];
+      for (const pe of this._treePlasmaEntries) {
+        if (pe.obj) pe.obj.material = pe.origMat;
+        pe.mat?.dispose();
+      }
+      this._treePlasmaEntries = [];
 
-    if (grp?.userData?.shellsGroup) {
-      grp.userData.shellsGroup.traverse((o) => {
-        if (!o.isMesh) return;
-        if (baseHeroMat && (o.name === `NodeShell_${this._heroNodeIdx}` || o.name.startsWith(`NodeShell_${this._heroNodeIdx}_`))) o.material = baseHeroMat;
-        if (baseEpoxyMat && o.name === `EpoxyCore_${this._heroNodeIdx}`) o.material = baseEpoxyMat;
-      });
-    }
+      if (grp?.userData?.shellsGroup) {
+        grp.userData.shellsGroup.traverse((o) => {
+          if (!o.isMesh) return;
+          if (baseHeroMat && (o.name === `NodeShell_${this._heroNodeIdx}` || o.name.startsWith(`NodeShell_${this._heroNodeIdx}_`))) o.material = baseHeroMat;
+          if (baseEpoxyMat && o.name === `EpoxyCore_${this._heroNodeIdx}`) o.material = baseEpoxyMat;
+        });
+      }
 
-    if (this._toyGroup) {
-      this._toyGroup.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
-      this._toyGroup.parent?.remove(this._toyGroup);
-      this._toyGroup = null;
-    }
-    this._toySphereMesh = null; this._toySphereMat = null; this._toyArms = [];
+      if (this._toyGroup) {
+        this._toyGroup.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+        this._toyGroup.parent?.remove(this._toyGroup);
+        this._toyGroup = null;
+      }
+      this._toySphereMesh = null; this._toySphereMat = null; this._toyArms = [];
 
-    if (this._sawBlade) { this._sawBlade.userData.dispose?.(); this._sawBlade = null; }
-    if (this._sawGroup) {
-      this._sawGroup.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
-      this._sawGroup.parent?.remove(this._sawGroup);
-      this._sawGroup = null;
-    }
-    this._sawBeamEntries = []; this._sawFocusEntry = null; this._sawBgChunks = [];
+      if (this._sawBlade) { this._sawBlade.userData.dispose?.(); this._sawBlade = null; }
+      if (this._sawGroup) {
+        this._sawGroup.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+        this._sawGroup.parent?.remove(this._sawGroup);
+        this._sawGroup = null;
+      }
+      this._sawBeamEntries = []; this._sawFocusEntry = null; this._sawBgChunks = [];
 
-    if (this._clamshellGroup) {
-      this._clamshellGroup.parent?.remove(this._clamshellGroup);
-      this._clamshellGroup = null;
-    }
-    this._clamshellA = null; this._clamshellB = null;
-    this._clamshellMatA?.dispose(); this._clamshellMatA = null;
-    this._clamshellMatB?.dispose(); this._clamshellMatB = null;
+      if (this._clamshellGroup) {
+        this._clamshellGroup.parent?.remove(this._clamshellGroup);
+        this._clamshellGroup = null;
+      }
+      this._clamshellA = null; this._clamshellB = null;
+      this._clamshellMatA?.dispose(); this._clamshellMatA = null;
+      this._clamshellMatB?.dispose(); this._clamshellMatB = null;
 
-    for (const k of Object.keys(this._showcaseMats)) {
-      if (k !== 'gem' && this._showcaseMats[k]) { try { this._showcaseMats[k].dispose(); } catch (e) {} }
+      for (const k of Object.keys(this._showcaseMats)) {
+        if (k !== 'gem' && this._showcaseMats[k]) { try { this._showcaseMats[k].dispose(); } catch (e) {} }
+      }
+      this._showcaseMats = {};
+      for (const s of this._heroStubMeshes) {
+        s.mesh.parent?.remove(s.mesh); s.geo?.dispose(); s.mat?.dispose(); if (s.wire) s.wire.material?.dispose();
+      }
+      this._heroStubMeshes = [];
+      const guideMats = new Set();
+      for (const gl of this._heroGuideLines) {
+        gl.line.parent?.remove(gl.line); gl.geo?.dispose(); if (gl.mat) guideMats.add(gl.mat);
+      }
+      guideMats.forEach(m => m.dispose());
+      this._heroGuideLines = [];
+      for (const m of (grp?.userData?.strutMeshes || [])) { m.visible = true; if (m.userData?.basePos) m.position.copy(m.userData.basePos); }
+      for (const f of this._morphFrames) {
+        if (f.mesh) f.mesh.parent?.remove(f.mesh);
+        if (f.epMesh) f.epMesh.parent?.remove(f.epMesh);
+        f.geo?.dispose(); f.epGeo?.dispose();
+        f.mat?.dispose(); f.epMat?.dispose(); f.epInnerMat?.dispose();
+      }
+      this._morphFrames = [];
+      if (this._risingEpoxyMesh) {
+        this._risingEpoxyMesh.parent?.remove(this._risingEpoxyMesh);
+        this._risingEpoxyMesh.geometry?.dispose(); this._risingEpoxyMesh.material?.dispose(); this._risingEpoxyMesh = null;
+      }
+      if (this._clearShellMesh) {
+        this._clearShellMesh.parent?.remove(this._clearShellMesh);
+        this._clearShellMesh.geometry?.dispose(); this._clearShellMesh.material?.dispose(); this._clearShellMesh = null;
+      }
+      this._fillUniforms = null;
+      for (const wg of [this._heroWireMesh, this._epoxyWireMesh]) {
+        if (wg) { wg.parent?.remove(wg); wg.traverse((o) => { if (o.material) o.material.dispose(); }); }
+      }
+      this._heroWireMesh = null; this._epoxyWireMesh = null;
+      if (this._demoPort) { this._demoPort.dispose(); this._demoPort = null; }
+      if (this._injector) { this._injector.dispose(); this._injector = null; }
     }
-    this._showcaseMats = {};
-    for (const s of this._heroStubMeshes) {
-      s.mesh.parent?.remove(s.mesh); s.geo?.dispose(); s.mat?.dispose(); if (s.wire) s.wire.material?.dispose();
-    }
-    this._heroStubMeshes = [];
-    const guideMats = new Set();
-    for (const gl of this._heroGuideLines) {
-      gl.line.parent?.remove(gl.line); gl.geo?.dispose(); if (gl.mat) guideMats.add(gl.mat);
-    }
-    guideMats.forEach(m => m.dispose());
-    this._heroGuideLines = [];
-    for (const m of (grp?.userData?.strutMeshes || [])) { m.visible = true; if (m.userData?.basePos) m.position.copy(m.userData.basePos); }
-    for (const f of this._morphFrames) {
-      if (f.mesh) f.mesh.parent?.remove(f.mesh);
-      f.geo?.dispose(); f.mat?.dispose();
-    }
-    this._morphFrames = [];
-    if (this._risingEpoxyMesh) {
-      this._risingEpoxyMesh.parent?.remove(this._risingEpoxyMesh);
-      this._risingEpoxyMesh.geometry?.dispose(); this._risingEpoxyMesh.material?.dispose(); this._risingEpoxyMesh = null;
-    }
-    if (this._clearShellMesh) {
-      this._clearShellMesh.parent?.remove(this._clearShellMesh);
-      this._clearShellMesh.geometry?.dispose(); this._clearShellMesh.material?.dispose(); this._clearShellMesh = null;
-    }
-    this._fillUniforms = null;
-    for (const wg of [this._heroWireMesh, this._epoxyWireMesh]) {
-      if (wg) { wg.parent?.remove(wg); wg.traverse((o) => { if (o.material) o.material.dispose(); }); }
-    }
-    this._heroWireMesh = null; this._epoxyWireMesh = null;
-    if (this._demoPort) { this._demoPort.dispose(); this._demoPort = null; }
-    if (this._injector) { this._injector.dispose(); this._injector = null; }
-  }
-
   _buildHud() {
       if (this._hud) return;
       this._hdMorphCanvas = makeElement('canvas', {
@@ -1624,7 +1634,7 @@ class DemoDirector {
       for (const [k, btn] of Object.entries(this._layerBtns)) btn.classList.toggle('active', !!layers[k]);
 
       const hero = this._heroNodeIdx;
-      const isToy = false; const isBare = beat.id === 'bare';
+      const isBare = beat.id === 'bare';
       const isSaw = beat.id === 'saw';
       const isMorph = beat.id === 'morph';
       const isHalves = beat.id === 'halves';
@@ -1652,50 +1662,7 @@ class DemoDirector {
         }
       }
 
-      if (this._toyGroup) {
-        this._toyGroup.visible = isToy;
-        if (isToy && this._toyArms.length) {
-          const sqU = this._seg(localU, 0.18, 0.45);
-          const swingWave = Math.sin(this._seg(localU, 0.36, 0.96) * Math.PI);
-          const rollU = this._seg(localU, 0.36, 0.92);
-
-          const cCol = typeof CinemaFX !== 'undefined' ? CinemaFX.sampleCandyColor(THREE, localU * 0.35) : new THREE.Color('#e11d48');
-          if (this._toySphereMat && typeof CinemaFX !== 'undefined') {
-            CinemaFX.updateCandyGelMaterial(this._toySphereMat, { color: cCol, opacity: 0.78, glow: 0.80 });
-          }
-          if (this._toySphereMesh) this._toySphereMesh.visible = !!layers.shell;
-
-          for (const arm of this._toyArms) {
-          arm.aimGrp.visible = !!layers.wood;
-          const dir = arm.baseDir.clone().lerp(arm.swingDir, swingWave * 0.9).normalize();
-          arm.aimGrp.quaternion.setFromUnitVectors(arm.zAxis, dir);
-          arm.rollGrp.rotation.z = arm.rollMax * rollU;
-          if (arm.morphGeo && arm.dPos && arm.bPos) {
-            const pa = arm.morphGeo.getAttribute('position').array;
-            const na = arm.morphGeo.getAttribute('normal').array;
-            const dp = arm.dPos, bp = arm.bPos, dn = arm.dNrm, bn = arm.bNrm;
-            for (let vi = 0; vi < pa.length; vi += 3) {
-              pa[vi]     = dp[vi]     + (bp[vi]     - dp[vi])     * sqU;
-              pa[vi + 1] = dp[vi + 1] + (bp[vi + 1] - dp[vi + 1]) * sqU;
-              pa[vi + 2] = dp[vi + 2] + (bp[vi + 2] - dp[vi + 2]) * sqU;
-              const nx = dn[vi]     + (bn[vi]     - dn[vi])     * sqU;
-              const ny = dn[vi + 1] + (bn[vi + 1] - dn[vi + 1]) * sqU;
-              const nz = dn[vi + 2] + (bn[vi + 2] - dn[vi + 2]) * sqU;
-              const inv = 1 / (Math.hypot(nx, ny, nz) || 1);
-              na[vi] = nx * inv; na[vi + 1] = ny * inv; na[vi + 2] = nz * inv;
-            }
-            arm.morphGeo.getAttribute('position').needsUpdate = true;
-            arm.morphGeo.getAttribute('normal').needsUpdate = true;
-          }
-        }
-
-          if (this._subEl) {
-            if (localU < 0.22) this._subEl.textContent = 'Simple ball-and-stick wooden dowels plugged into a glossy connector sphere.';
-            else if (localU < 0.50) this._subEl.textContent = 'Round dowels morph smoothly into mixed dimensional lumber inside the hub.';
-            else this._subEl.textContent = 'Rotating 3D entry angles & twisting axial rolls smoothly at 60fps!';
-          }
-        }
-      }
+      if (this._toyGroup) this._toyGroup.visible = false;
 
       let sawZoomBlend = 0.0;
       if (this._sawGroup) {
@@ -1703,108 +1670,98 @@ class DemoDirector {
         if (!isSaw && this._sawBlade) this._sawBlade.visible = false;
         if (isSaw) {
           const isolateOthers = localU < 0.80;
-        const returnU = this._seg(localU, 0.80, 0.96);
-        const othersExplode = 0.095 * (1.0 - returnU);
-        sawZoomBlend = 1.0 - returnU;
+          const returnU = this._seg(localU, 0.80, 0.96);
+          const othersExplode = 0.095 * (1.0 - returnU);
+          sawZoomBlend = 1.0 - returnU;
 
-        for (const be of this._sawBeamEntries) {
-          if (be === this._sawFocusEntry) {
-            be.keptMesh.visible = true;
-            be.keptMesh.position.copy(be.basePos);
-          } else {
-            be.keptMesh.visible = !isolateOthers;
-            be.keptMesh.position.copy(be.basePos).addScaledVector(be.outDir, othersExplode);
-          }
-        }
-
-        const focusChunks = this._sawFocusEntry ? this._sawFocusEntry.chunks : [];
-        const focusCount = Math.max(1, focusChunks.length);
-        const cutWinStart = 0.08, cutWinEnd = 0.78;
-        const cutSlot = (cutWinEnd - cutWinStart) / focusCount;
-        let activeCut = null, activeCutPhase = 0;
-
-        for (let k = 0; k < focusChunks.length; k++) {
-          const ch = focusChunks[k];
-          const cStart = cutWinStart + k * cutSlot;
-          const cEnd = cStart + cutSlot;
-          const sliceAt = cStart + cutSlot * 0.60;
-
-          if (localU < sliceAt) {
-            ch.mesh.position.copy(ch.basePos);
-            ch.mesh.quaternion.copy(ch.baseQuat);
-            ch.mesh.visible = true;
-          } else {
-            const dtDrop = (localU - sliceAt) * 4.2;
-            ch.mesh.position.copy(ch.basePos)
-              .addScaledVector(ch.cutNormal, Math.min(0.055, dtDrop * 0.048))
-              .add(new THREE.Vector3(0, -0.5 * 0.32 * dtDrop * dtDrop, 0));
-            const qSpin = new THREE.Quaternion().setFromAxisAngle(ch.sweepDir, dtDrop * 1.9);
-            ch.mesh.quaternion.copy(ch.baseQuat).premultiply(qSpin);
-            ch.mesh.visible = dtDrop < 1.8;
-          }
-          if (localU >= cStart && localU < cEnd) { activeCut = ch; activeCutPhase = (localU - cStart) / cutSlot; }
-        }
-
-        for (const ch of this._sawBgChunks) ch.mesh.visible = false;
-
-        if (this._sawBlade) {
-          if (activeCut && localU < 0.79) {
-            this._sawBlade.visible = true;
-            const pDir = activeCut.plungeDir || activeCut.sweepDir;
-            const waitD = activeCut.waitDist || 0.095;
-            const cutD = activeCut.cutCenterDist || 0.032;
-            let distOff = waitD;
-            if (activeCutPhase < 0.56) {
-              distOff = waitD + (cutD - waitD) * this._smoother(activeCutPhase / 0.56);
-            } else if (activeCutPhase < 0.68) {
-              distOff = cutD;
+          for (const be of this._sawBeamEntries) {
+            if (be === this._sawFocusEntry) {
+              be.keptMesh.visible = true;
+              be.keptMesh.position.copy(be.basePos);
             } else {
-              distOff = cutD + (waitD - cutD) * this._smoother((activeCutPhase - 0.68) / 0.32);
+              be.keptMesh.visible = !isolateOthers;
+              be.keptMesh.position.copy(be.basePos).addScaledVector(be.outDir, othersExplode);
             }
-            this._sawBlade.position.copy(activeCut.centroidWorld)
-              .addScaledVector(pDir, distOff)
-              .addScaledVector(activeCut.cutNormal, 0.0012);
-            this._sawBlade.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), activeCut.cutNormal);
-            if (this._sawBlade.userData.spinGrp) this._sawBlade.userData.spinGrp.rotation.z = t * 28.0;
-          } else {
-            this._sawBlade.visible = false;
+          }
+
+          const focusChunks = this._sawFocusEntry ? this._sawFocusEntry.chunks : [];
+          const focusCount = Math.max(1, focusChunks.length);
+          const cutWinStart = 0.08, cutWinEnd = 0.78;
+          const cutSlot = (cutWinEnd - cutWinStart) / focusCount;
+          let activeCut = null, activeCutPhase = 0;
+
+          for (let k = 0; k < focusChunks.length; k++) {
+            const ch = focusChunks[k];
+            const cStart = cutWinStart + k * cutSlot;
+            const cEnd = cStart + cutSlot;
+            const sliceAt = cStart + cutSlot * 0.60;
+
+            if (localU < sliceAt) {
+              ch.mesh.position.copy(ch.basePos);
+              ch.mesh.quaternion.copy(ch.baseQuat);
+              ch.mesh.visible = true;
+            } else {
+              const dtDrop = (localU - sliceAt) * 4.2;
+              ch.mesh.position.copy(ch.basePos)
+                .addScaledVector(ch.cutNormal, Math.min(0.055, dtDrop * 0.048))
+                .add(new THREE.Vector3(0, -0.5 * 0.32 * dtDrop * dtDrop, 0));
+              const qSpin = new THREE.Quaternion().setFromAxisAngle(ch.sweepDir, dtDrop * 1.9);
+              ch.mesh.quaternion.copy(ch.baseQuat).premultiply(qSpin);
+              ch.mesh.visible = dtDrop < 1.8;
+            }
+            if (localU >= cStart && localU < cEnd) { activeCut = ch; activeCutPhase = (localU - cStart) / cutSlot; }
+          }
+
+          for (const ch of this._sawBgChunks) ch.mesh.visible = false;
+
+          if (this._sawBlade) {
+            if (activeCut && localU < 0.79) {
+              this._sawBlade.visible = true;
+              const pDir = activeCut.plungeDir || activeCut.sweepDir;
+              const waitD = activeCut.waitDist || 0.095;
+              const cutD = activeCut.cutCenterDist || 0.032;
+              let distOff = waitD;
+              if (activeCutPhase < 0.56) {
+                distOff = waitD + (cutD - waitD) * this._smoother(activeCutPhase / 0.56);
+              } else if (activeCutPhase < 0.68) {
+                distOff = cutD;
+              } else {
+                distOff = cutD + (waitD - cutD) * this._smoother((activeCutPhase - 0.68) / 0.32);
+              }
+              this._sawBlade.position.copy(activeCut.centroidWorld)
+                .addScaledVector(pDir, distOff)
+                .addScaledVector(activeCut.cutNormal, 0.0012);
+              this._sawBlade.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), activeCut.cutNormal);
+              if (this._sawBlade.userData.spinGrp) this._sawBlade.userData.spinGrp.rotation.z = t * 28.0;
+            } else {
+              this._sawBlade.visible = false;
+            }
+          }
+
+          if (this._subEl) {
+            if (localU < 0.10) this._subEl.textContent = 'Isolating ONE raw square-ended board for clean precision shaping…';
+            else if (localU < 0.79) this._subEl.textContent = 'Plunge saw slices cleanly from the outside edge — shaft stays completely clear of the wood!';
+            else this._subEl.textContent = 'Other newly mitered beams slide back in and nest together like puzzle pieces!';
           }
         }
-
-        if (this._subEl) {
-          if (localU < 0.10) this._subEl.textContent = 'Isolating ONE raw square-ended board for clean precision shaping…';
-          else if (localU < 0.79) this._subEl.textContent = 'Plunge saw slices cleanly from the outside edge — shaft stays completely clear of the wood!';
-          else this._subEl.textContent = 'Other newly mitered beams slide back in and nest together like puzzle pieces!';
-        }
-        }
       }
 
-      let morphMVal = 0.0;
-      if (isMorph) {
-        if (localU < 0.12) morphMVal = 1.0;
-        else if (localU < 0.45) morphMVal = 1.0 - this._smoother((localU - 0.12) / 0.33) * 0.5;
-        else if (localU < 0.58) morphMVal = 0.5;
-        else if (localU < 0.86) morphMVal = 0.5 - this._smoother((localU - 0.58) / 0.28) * 0.5;
-        else morphMVal = 0.0;
-      }
-
+      // Beat 3 (Sculpt & Gloss): solid pure glossy red hub reflecting Venice Sunset HDR (zero clear/pastel epoxy!)
       let activeMorphIdx = -1;
       let morphShowsLiveHero = false;
       if (isMorph && !useInlineFrames && this._morphFrames.length > 0) {
-        activeMorphIdx = Math.min(this._morphFrames.length - 1, Math.round(morphMVal * (this._morphFrames.length - 1)));
+        activeMorphIdx = Math.min(this._morphFrames.length - 1, Math.round(localU * (this._morphFrames.length - 1)));
         if (this._morphFrames[activeMorphIdx]?.useHeroMesh) morphShowsLiveHero = true;
       }
-      const matteWave = isMorph ? (localU > 0.55 && localU < 0.88 ? Math.sin(((localU - 0.55) / 0.33) * Math.PI) : 0) : 0;
       for (let i = 0; i < this._morphFrames.length; i++) {
         const f = this._morphFrames[i];
-        if (f.mesh) {
-          f.mesh.visible = isMorph && !useInlineFrames && layers.shell && (i === activeMorphIdx);
-          if (f.mesh.visible && f.mat && typeof CinemaFX !== 'undefined') {
-            const cCol = CinemaFX.sampleCandyColor(THREE, localU * 0.85);
-            if (matteWave > 0.01) cCol.lerp(new THREE.Color('#191d26'), matteWave * 0.92);
-            CinemaFX.updateCandyGelMaterial(f.mat, { color: cCol, opacity: 0.84 + matteWave * 0.16, glow: 0.80, matteMix: matteWave });
-          }
-        }
+        const showThis = isMorph && !useInlineFrames && (i === activeMorphIdx);
+        if (f.mesh) f.mesh.visible = showThis && !!layers.shell;
+        if (f.epMesh) f.epMesh.visible = false;
+      }
+
+      if (isMorph && this._subEl) {
+        this._subEl.textContent = 'Pure glossy red resin reflecting Venice Sunset — smooth sculpted fillets hug heavy boards & slender sticks.';
       }
 
       if (this._clamshellGroup) {
@@ -1823,11 +1780,6 @@ class DemoDirector {
           this._clamshellPlaneA.setFromNormalAndCoplanarPoint(this._clamshellSplitN.clone().negate(), seamA);
           this._clamshellPlaneB.setFromNormalAndCoplanarPoint(this._clamshellSplitN.clone(), seamB);
 
-          const glowSnap = sep < 0.004 ? 0.96 : 0.76;
-          if (typeof CinemaFX !== 'undefined') {
-            CinemaFX.updateCandyGelMaterial(this._clamshellMatA, { color: '#e11d48', opacity: 0.74, glow: glowSnap });
-            CinemaFX.updateCandyGelMaterial(this._clamshellMatB, { color: '#fb7185', opacity: 0.74, glow: glowSnap });
-          }
           if (this._subEl) {
             this._subEl.textContent = sep > 0.005
               ? 'Two thin-walled 3D-printed shell halves gliding over the fitted compound-mitered wood…'
@@ -1863,15 +1815,15 @@ class DemoDirector {
           entry.obj.visible = layers.shell;
           entry.obj.material = entry.mat;
           const bareFade = isBare ? this._seg(localU, 0.55, 0.92) : 1.0;
-        const twinkle = 0.72 + 0.28 * Math.sin(t * 4.5 + entry.idx * 1.1);
+          const twinkle = 0.72 + 0.28 * Math.sin(t * 4.5 + entry.idx * 1.1);
           const lit = this._clamp01((treeIgnite * 1.35 - entry.hNorm * 0.35)) * twinkle;
           const cShift = (entry.idx * 0.17 + localU * 0.42) % 1;
           const jCol = typeof CinemaFX !== 'undefined' ? CinemaFX.sampleCandyColor(THREE, cShift) : new THREE.Color(entry.baseHex);
           if (typeof CinemaFX !== 'undefined') {
             CinemaFX.updateCandyGelMaterial(entry.mat, {
-              color: isBare ? '#e11d48' : (entry.isFinial ? '#f94d16' : jCol),
-              opacity: (isBare ? 0.78 * bareFade : (0.74 - treeNixie * 0.26)),
-              glow: isBare ? 0.72 : (0.45 + 0.58 * lit),
+              color: isBare ? '#c4121f' : (entry.isFinial ? '#f94d16' : jCol),
+              opacity: (isBare ? 0.74 * bareFade : (0.72 - treeNixie * 0.26)),
+              glow: isBare ? 0.40 : (0.35 + 0.45 * lit),
               clearGlass: entry.isFinial ? treeNixie * 0.85 : treeNixie * 0.45
             });
           }
@@ -1998,9 +1950,7 @@ class DemoDirector {
       }
 
       if (!cameraYielded && ns.app.camera && ns.app.controls && this._heroPos && this._frontDir && this._bellyDir) {
-        const hpSphere = this._heroSphereCenter || this._heroPos;
-        const hpTight = this._heroTightCenter || this._heroPos;
-        const hp = isMorph ? hpTight.clone().lerp(hpSphere, morphMVal) : hpTight;
+        const hp = this._heroTightCenter || this._heroPos;
         const sc = this._structCenter || hp;
         const homeDist = this._getCloseHeroDist(1.0);
         const wideDist = this._structMaxDim * 1.48;
@@ -2016,18 +1966,18 @@ class DemoDirector {
           ns.app.controls.update();
           return;
         } else if (isSaw) {
-        const focusTip = this._sawFocusEntry ? hp.clone().addScaledVector(this._sawFocusEntry.outDir, 0.025) : hp;
-        const steadyDir = (this._sawZoomDir || this._bellyDir).clone().normalize();
-        desiredTgt.copy(focusTip).lerp(hp, 1.0 - sawZoomBlend);
-        desiredPos.copy(desiredTgt).addScaledVector(steadyDir, 0.29 + 0.09 * (1.0 - sawZoomBlend));
-      } else if (isBare) {
-        const ang = Math.sin(t * 0.28) * 0.22;
-        const viewDir = this._frontDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).normalize();
-        desiredTgt.copy(sc);
-        desiredPos.copy(sc).addScaledVector(viewDir, wideDist * 0.98);
-      } else if (isMorph) {
-        desiredPos.copy(hp).addScaledVector(this._bellyDir, homeDist * 1.02)
-          .addScaledVector(this._homeRight, driftX).addScaledVector(this._homeUp, driftY);
+          const focusTip = this._sawFocusEntry ? hp.clone().addScaledVector(this._sawFocusEntry.outDir, 0.025) : hp;
+          const steadyDir = (this._sawZoomDir || this._bellyDir).clone().normalize();
+          desiredTgt.copy(focusTip).lerp(hp, 1.0 - sawZoomBlend);
+          desiredPos.copy(desiredTgt).addScaledVector(steadyDir, 0.29 + 0.09 * (1.0 - sawZoomBlend));
+        } else if (isBare) {
+          const ang = Math.sin(t * 0.28) * 0.22;
+          const viewDir = this._frontDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).normalize();
+          desiredTgt.copy(sc);
+          desiredPos.copy(sc).addScaledVector(viewDir, wideDist * 0.98);
+        } else if (isMorph) {
+          desiredPos.copy(hp).addScaledVector(this._bellyDir, homeDist * 1.02)
+            .addScaledVector(this._homeRight, driftX).addScaledVector(this._homeUp, driftY);
         } else if (isHalves) {
           const halfDir = this._bellyDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.14 * Math.sin(localU * Math.PI)).normalize();
           desiredPos.copy(hp).addScaledVector(halfDir, homeDist * 1.18)
@@ -2135,7 +2085,11 @@ class DemoDirector {
         this._inlineCaptureDone = true; this._inCaptureOrCountdown = false; return;
       }
 
-      const qMap = { fast: { frames: 24, res: 72 }, hd: { frames: 36, res: 96 }, ultra: { frames: 48, res: 112 } };
+      const qMap = {
+        fast:  { frames: 28, res: 72,  sp: 14, sn: 4 },
+        hd:    { frames: 48, res: 108, sp: 20, sn: 5 },
+        ultra: { frames: 64, res: 140, sp: 28, sn: 7 }
+      };
       const q = qMap[this.recordQuality] || qMap.hd;
 
       const hp = this._heroTightCenter || this._heroPos;
@@ -2162,14 +2116,17 @@ class DemoDirector {
       const prevGrid = ns._gridHelper ? ns._gridHelper.visible : false;
       if (ns._gridHelper) ns._gridHelper.visible = false;
 
-      const capMat = typeof CinemaFX !== 'undefined'
-        ? CinemaFX.createCandyGelMaterial(THREE, { color: '#e11d48', opacity: 0.86, glow: 0.80 })
-        : TrussRenderer._makeShellMaterial(THREE, { shellFinish: 'gem', shellColor: '#e11d48', shellOpacity: 0.86 });
+      const capMat = (typeof CinemaFX !== 'undefined' && CinemaFX.createRichGlossMaterial)
+        ? CinemaFX.createRichGlossMaterial(THREE, { color: '#c4121f' })
+        : new (THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial)({
+            color: 0xc4121f, roughness: 0.14, metalness: 0.0,
+            clearcoat: 0.65, clearcoatRoughness: 0.09, envMapIntensity: 1.05
+          });
 
       let skipNow = false;
       const titleEl = makeElement('div', { className: 'ns-rec-slate-title' }, '⏸ PAUSE YOUR SCREEN RECORDING');
-      const txtEl = makeElement('div', { className: 'ns-demo-loader-txt' }, `Capturing HD morph (0 / ${q.frames} @ ${q.res}³)…`);
-      const subEl = makeElement('div', { className: 'ns-demo-loader-sub' }, 'Snip out this slate in your editor — renders shape morph + Candy colors + Matte/Frosted textures!');
+      const txtEl = makeElement('div', { className: 'ns-demo-loader-txt' }, `Capturing pure glossy red morph (0 / ${q.frames} @ ${q.res}³)…`);
+      const subEl = makeElement('div', { className: 'ns-demo-loader-sub' }, `Snip out this slate in your editor — ${q.sp} Taubin + ${q.sn} normal smoothing passes reflecting Venice Sunset!`);
       const barFill = makeElement('div', { className: 'ns-demo-prog-fill', style: { width: '0%' } });
       const thumbImg = makeElement('img', {
         style: { display: 'none', width: '100%', maxHeight: '165px', objectFit: 'contain', borderRadius: '8px', marginTop: '10px', border: '1px solid rgba(255,255,255,0.18)', background: '#070a10' }
@@ -2202,12 +2159,10 @@ class DemoDirector {
         for (let i = 0; i < q.frames; i++) {
           if (skipNow || !this.active) break;
           const u = q.frames > 1 ? (i / (q.frames - 1)) : 0;
-          // 0..0.52: Sphere (1.0) -> Tight Hug (0.0); 0.52..1.0: Texture/Color/Sleeve Sculpting!
           const m = u < 0.55 ? (1.0 - this._smoother(u / 0.55)) : 0.0;
           const sleeveGrow = u > 0.50 ? Math.sin(((u - 0.50) / 0.50) * Math.PI) : 0;
-          const matteMix = u > 0.48 && u < 0.78 ? Math.sin(((u - 0.48) / 0.30) * Math.PI) : 0;
 
-          txtEl.textContent = `Capturing frame ${i + 1} / ${q.frames}  •  ${Math.round(m * 100)}% Sphere (${q.res}³)`;
+          txtEl.textContent = `Capturing frame ${i + 1} / ${q.frames}  •  ${Math.round(m * 100)}% Sphere (${q.res}³ · ${q.sp}p)`;
           barFill.style.width = `${Math.round(((i + 1) / q.frames) * 100)}%`;
           await new Promise(r => setTimeout(r, 8));
 
@@ -2217,27 +2172,19 @@ class DemoDirector {
             hubFlare: Math.min(0.74, ns.state.hubFlare + sleeveGrow * 0.30),
             sleeveLen: (ns.state.sleeveLenMm + sleeveGrow * 22) / 1000,
             sleeveCollar: ns.state.sleeveCollarMm / 1000,
-            blendR: (ns.state.blendRMm + sleeveGrow * 6) / 1000,
+            blendR: (Math.max(14, ns.state.blendRMm) + sleeveGrow * 6) / 1000,
             hubMode: 'sphere-morph',
             hubMorph: m,
+            smoothContinuous: true,
             hubBackTuck: ns.state.hubBackTuck,
             hubSpherePad: ns.state.hubSpherePadMm / 1000,
             resolution: q.res,
+            smoothPasses: q.sp,
+            smoothNormalPasses: q.sn,
             skipEpoxy: true,
             cutItemsById: ns.state.cutEnabled ? cutMap : null
           });
           if (!sh || !sh.shellGeo) continue;
-
-          if (typeof CinemaFX !== 'undefined') {
-            const cCol = CinemaFX.sampleCandyColor(THREE, u * 0.95);
-            if (matteMix > 0.01) cCol.lerp(new THREE.Color('#191d26'), matteMix * 0.92);
-            CinemaFX.updateCandyGelMaterial(capMat, {
-              color: cCol,
-              opacity: 0.84 + matteMix * 0.16,
-              glow: 0.80,
-              matteMix
-            });
-          }
 
           const mesh = new THREE.Mesh(sh.shellGeo, capMat);
           shellsGroup.add(mesh);
@@ -2245,7 +2192,7 @@ class DemoDirector {
 
           bctx.clearRect(0, 0, outW, outH);
           bctx.drawImage(glCanvas, 0, 0, outW, outH);
-          const url = blitCanvas.toDataURL('image/webp', 0.94);
+          const url = blitCanvas.toDataURL('image/webp', 0.96);
           const img = new Image(); img.src = url;
           await new Promise((res) => { img.onload = res; img.onerror = res; });
           this._inlineMorphFrames.push(img);
