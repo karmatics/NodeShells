@@ -13,370 +13,364 @@ class ShellGenerator {
   }
 
   static _buildNodeSleeves(model, nodeIdx, opts = {}) {
-          const P = model.nodes[nodeIdx];
-          const inc = model.nodeStruts[nodeIdx] || [];
-          const wall = opts.wallThickness !== undefined ? opts.wallThickness : 0.0018;
-          const epoxySpace = opts.epoxyJacket !== undefined ? opts.epoxyJacket : 0.0075;
-          const hubFlare = opts.hubFlare !== undefined ? opts.hubFlare : 0.38;
-          const baseSleeveLen = opts.sleeveLen !== undefined ? opts.sleeveLen : 0.048;
-          const blendR = opts.blendR !== undefined ? opts.blendR : 0.013;
-          const hubMorph = opts.hubMorph !== undefined ? Math.max(0, Math.min(1, opts.hubMorph)) : 0.0;
-          const cutItemsById = opts.cutItemsById || null;
-          const minWoodCollar = opts.sleeveCollar !== undefined ? Math.max(0, opts.sleeveCollar) : 0.0025;
-          const smoothContinuous = !!opts.smoothContinuous;
+      const P = model.nodes[nodeIdx];
+      const inc = model.nodeStruts[nodeIdx] || [];
+      const wall = opts.wallThickness !== undefined ? opts.wallThickness : 0.0018;
+      const epoxySpace = opts.epoxyJacket !== undefined ? opts.epoxyJacket : 0.0075;
+      const hubFlare = opts.hubFlare !== undefined ? opts.hubFlare : 0.38;
+      const baseSleeveLen = opts.sleeveLen !== undefined ? opts.sleeveLen : 0.048;
+      const blendR = opts.blendR !== undefined ? opts.blendR : 0.013;
+      const hubMorph = opts.hubMorph !== undefined ? Math.max(0, Math.min(1, opts.hubMorph)) : 0.0;
+      const cutItemsById = opts.cutItemsById || null;
+      const minWoodCollar = opts.sleeveCollar !== undefined ? Math.max(0, opts.sleeveCollar) : 0.0025;
+      const smoothContinuous = !!opts.smoothContinuous;
 
-          const smoothstep01 = (x) => {
-            const t = x < 0 ? 0 : (x > 1 ? 1 : x);
-            return t * t * (3 - 2 * t);
+      const smoothstep01 = (x) => {
+        const t = x < 0 ? 0 : (x > 1 ? 1 : x);
+        return t * t * (3 - 2 * t);
+      };
+
+      const spec = (typeof StrutCutter !== 'undefined' && StrutCutter.computeHubSpec)
+        ? StrutCutter.computeHubSpec(model, nodeIdx, opts)
+        : {
+            hubMode: 'shell-first', hubMorph, maxDiag: 0.025, maxWideHalf: 0.020, woodMaxR: 0.028,
+            hubSphereR: 0, centerOffset: { x: 0, y: 0, z: 0 }, backDir: null, backPlaneDist: null,
+            meanDir: null, clusterLen: 0, rHub: epoxySpace + wall
           };
 
-          const spec = (typeof StrutCutter !== 'undefined' && StrutCutter.computeHubSpec)
-            ? StrutCutter.computeHubSpec(model, nodeIdx, opts)
-            : {
-                hubMode: 'shell-first', hubMorph, maxDiag: 0.025, maxWideHalf: 0.020, woodMaxR: 0.028,
-                hubSphereR: 0, centerOffset: { x: 0, y: 0, z: 0 }, backDir: null, backPlaneDist: null,
-                meanDir: null, clusterLen: 0, rHub: epoxySpace + wall
-              };
+      const rHub = epoxySpace + wall;
+      const epoxyTip = Math.max(0.0010, epoxySpace * (1 - Math.max(0, Math.min(0.80, hubFlare))));
+      const rArc = epoxyTip + wall;
+      const isWoodWrap = spec.hubMode === 'wood-wrap';
+      const isShellFirst = spec.hubMode === 'shell-first';
+      const isSphereMorph = spec.hubMode === 'sphere-morph';
+      const tightHub = isWoodWrap || isShellFirst || isSphereMorph;
+      let hubSphereR = (isWoodWrap || isShellFirst) ? 0 : spec.hubSphereR;
+      const kBack = Math.max(0.012, blendR * 1.4);
+      const outerBackDist = (!tightHub && spec.backDir && spec.backPlaneDist !== null)
+        ? (spec.backPlaneDist + rHub + kBack * 0.25)
+        : null;
 
-          const rHub = epoxySpace + wall;
-          const epoxyTip = Math.max(0.0010, epoxySpace * (1 - Math.max(0, Math.min(0.80, hubFlare))));
-          const rArc = epoxyTip + wall;
-          const isWoodWrap = spec.hubMode === 'wood-wrap';
-          const isShellFirst = spec.hubMode === 'shell-first';
-          const isSphereMorph = spec.hubMode === 'sphere-morph';
-          const tightHub = isWoodWrap || isShellFirst || isSphereMorph;
-          let hubSphereR = (isWoodWrap || isShellFirst) ? 0 : spec.hubSphereR;
-          const kBack = Math.max(0.012, blendR * 1.4);
-          const outerBackDist = (!tightHub && spec.backDir && spec.backPlaneDist !== null)
-            ? (spec.backPlaneDist + rHub + kBack * 0.25)
-            : null;
+      const rearWoodPts = [];
+      const hubVerifyPts = [];
+      let maxHubCutSphereReqR = 0;
 
-          // Pass 1: Collect per-sleeve profiles with C1 continuous sizeScale (zero binary isSlender jump!)
-          const rearWoodPts = [];
-          const hubVerifyPts = [];
-          let maxHubCutSphereReqR = 0;
+      const prelim = inc.map((entry, idx) => {
+        const s = entry.strut;
+        const uOut = entry.outDir;
+        const ux = s.frame.ux;
+        const uy = s.frame.uy;
+        const hw = s.w * 0.5;
+        const hh = s.h * 0.5;
+        const wideHalf = Math.max(hw, hh);
+        const thinHalf = Math.min(hw, hh);
+        const maxCross = Math.max(s.w, s.h);
+        const minCross = Math.min(s.w, s.h);
 
-          const prelim = inc.map((entry, idx) => {
-            const s = entry.strut;
-            const uOut = entry.outDir;
-            const ux = s.frame.ux;
-            const uy = s.frame.uy;
-            const hw = s.w * 0.5;
-            const hh = s.h * 0.5;
-            const wideHalf = Math.max(hw, hh);
-            const thinHalf = Math.min(hw, hh);
-            const maxCross = Math.max(s.w, s.h);
-            const minCross = Math.min(s.w, s.h);
+        const crossMetric = (maxCross - 0.016) / 0.026;
+        const thinMetric = (minCross - 0.006) / 0.014;
+        const heaviness = smoothstep01(
+          Math.max(0, Math.min(1, crossMetric)) * 0.65 +
+          Math.max(0, Math.min(1, thinMetric)) * 0.35
+        );
+        const isSlender = heaviness < 0.25;
+        const sizeScale = 0.50 + 0.50 * heaviness;
 
-            // Continuous C1 ramp from slender craft stick (~6-20mm) to heavy 2x2/1x3 (~38-64mm)
-            const crossMetric = (maxCross - 0.016) / 0.026;
-            const thinMetric = (minCross - 0.006) / 0.014;
-            const heaviness = smoothstep01(
-              Math.max(0, Math.min(1, crossMetric)) * 0.65 +
-              Math.max(0, Math.min(1, thinMetric)) * 0.35
-            );
-            const isSlender = heaviness < 0.25;
-            const sizeScale = 0.50 + 0.50 * heaviness;
+        const minEpoxyHub = smoothContinuous ? 0.0012 : 0.0022;
+        const slEpoxyHub = Math.max(minEpoxyHub, epoxySpace * sizeScale);
+        const slEpoxyTip = Math.max(0.0010, slEpoxyHub * (1 - Math.max(0, Math.min(0.72, hubFlare))));
+        const slRHub = wall + slEpoxyHub;
+        const slRArc = wall + slEpoxyTip;
 
-            const slEpoxyHub = Math.max(0.0022, epoxySpace * sizeScale);
-            const slEpoxyTip = Math.max(0.0010, slEpoxyHub * (1 - Math.max(0, Math.min(0.78, hubFlare))));
-            const slRHub = wall + slEpoxyHub;
-            const slRArc = wall + slEpoxyTip;
+        const cutItem = cutItemsById ? cutItemsById.get(s.id) : null;
+        const endTag = entry.end === 'a' ? 'cutA' : 'cutB';
+        let maxCutZ = -Infinity;
+        let minWoodZ = Infinity;
 
-            const cutItem = cutItemsById ? cutItemsById.get(s.id) : null;
-            const endTag = entry.end === 'a' ? 'cutA' : 'cutB';
-            let maxCutZ = -Infinity;
-            let minWoodZ = Infinity;
+        if (!smoothContinuous && cutItem && cutItem.jointPoly) {
+          const seen = new Set();
+          for (let fi = 0; fi < cutItem.jointPoly.length; fi++) {
+            const f = cutItem.jointPoly[fi];
+            if (!f.verts) continue;
+            const isThisEndCut = !!(f.isCut && f.tag === endTag);
+            for (let vi = 0; vi < f.verts.length; vi++) {
+              const v = f.verts[vi];
+              const qx = v.x - P.x, qy = v.y - P.y, qz = v.z - P.z;
+              const lz = qx * uOut.x + qy * uOut.y + qz * uOut.z;
+              if (lz < minWoodZ) minWoodZ = lz;
+              if (isThisEndCut && lz > maxCutZ) maxCutZ = lz;
 
-            if (!smoothContinuous && cutItem && cutItem.jointPoly) {
-              const seen = new Set();
-              for (let fi = 0; fi < cutItem.jointPoly.length; fi++) {
-                const f = cutItem.jointPoly[fi];
-                if (!f.verts) continue;
-                const isThisEndCut = !!(f.isCut && f.tag === endTag);
-                for (let vi = 0; vi < f.verts.length; vi++) {
-                  const v = f.verts[vi];
-                  const qx = v.x - P.x, qy = v.y - P.y, qz = v.z - P.z;
-                  const lz = qx * uOut.x + qy * uOut.y + qz * uOut.z;
-                  if (lz < minWoodZ) minWoodZ = lz;
-                  if (isThisEndCut && lz > maxCutZ) maxCutZ = lz;
+              const radialR = Math.hypot(qx, qy, qz);
+              if (isThisEndCut || lz <= 0.012) {
+                const reqR = radialR + wall + Math.max(0.0016, slEpoxyHub * 0.45);
+                if (reqR > maxHubCutSphereReqR) maxHubCutSphereReqR = reqR;
+              }
 
-                  const radialR = Math.hypot(qx, qy, qz);
-                  if (isThisEndCut || lz <= 0.012) {
-                    const reqR = radialR + wall + Math.max(0.0016, slEpoxyHub * 0.45);
-                    if (reqR > maxHubCutSphereReqR) maxHubCutSphereReqR = reqR;
-                  }
-
-                  const vKey = `${Math.round(qx * 2000)}_${Math.round(qy * 2000)}_${Math.round(qz * 2000)}`;
-                  if (!seen.has(vKey)) {
-                    seen.add(vKey);
-                    if (lz <= 0.007) {
-                      rearWoodPts.push({ x: qx, y: qy, z: qz, pad: wall + Math.max(0.0018, slEpoxyHub * 0.62) });
-                    }
-                    if (lz <= 0.030) {
-                      hubVerifyPts.push({ x: qx, y: qy, z: qz, lz, sleeveIdx: idx, reqDepth: wall + 0.0014 });
-                    }
-                  }
+              const vKey = `${Math.round(qx * 2000)}_${Math.round(qy * 2000)}_${Math.round(qz * 2000)}`;
+              if (!seen.has(vKey)) {
+                seen.add(vKey);
+                if (lz <= 0.007) {
+                  rearWoodPts.push({ x: qx, y: qy, z: qz, pad: wall + Math.max(0.0018, slEpoxyHub * 0.62) });
                 }
-              }
-            } else {
-              for (const sx of [-1, 1]) {
-                for (const sy of [-1, 1]) {
-                  const qx = ux.x * (sx * hw) + uy.x * (sy * hh);
-                  const qy = ux.y * (sx * hw) + uy.y * (sy * hh);
-                  const qz = ux.z * (sx * hw) + uy.z * (sy * hh);
-                  rearWoodPts.push({ x: qx, y: qy, z: qz, pad: wall + slEpoxyHub * 0.65 });
-                  const reqR = Math.hypot(qx, qy, qz) + wall + Math.max(0.0016, slEpoxyHub * 0.45);
-                  if (reqR > maxHubCutSphereReqR) maxHubCutSphereReqR = reqR;
+                if (lz <= 0.030) {
+                  hubVerifyPts.push({ x: qx, y: qy, z: qz, lz, sleeveIdx: idx, reqDepth: wall + 0.0014 });
                 }
-              }
-            }
-
-            const maxSafeL = s.centerLength
-              ? Math.min(s.centerLength * 0.45, Math.max(baseSleeveLen * 1.6, 0.135))
-              : Math.max(baseSleeveLen * 1.6, 0.135);
-
-            return {
-              idx, strut: s, uOut, ux, uy,
-              hw, hh, wideHalf, thinHalf, maxCross, minCross, isSlender, heaviness, sizeScale,
-              wall, epoxySpace: slEpoxyHub, epoxyTip: slEpoxyTip,
-              rHub: slRHub, rArc: slRArc,
-              maxSafeL,
-              maxCutZ: isFinite(maxCutZ) ? maxCutZ : null,
-              minWoodZ: isFinite(minWoodZ) ? minWoodZ : 0
-            };
-          });
-
-          if (opts.fixedHubSphereR && opts.fixedHubSphereR > 0) {
-            hubSphereR = Math.max(opts.fixedHubSphereR, maxHubCutSphereReqR + 0.0005);
-          } else if (hubSphereR > 0 && maxHubCutSphereReqR > hubSphereR) {
-            hubSphereR = Math.min(spec.hubSphereR + 0.022, maxHubCutSphereReqR + 0.0008);
-          }
-
-          // Pass 1b: Central dome (coreCenter, coreR)
-          let coreCenter = { x: 0, y: 0, z: 0 };
-          let coreR = Math.max(0.014, spec.maxWideHalf * 0.85 + rHub * 0.65);
-
-          if (smoothContinuous && prelim.length > 0) {
-            // 100% C-infinity smooth analytical core — zero discrete vertex-count jumps!
-            const reqList = prelim.map(pl => Math.hypot(pl.hw, pl.hh) * 0.94 + pl.rHub * 0.82);
-            let lseMax = reqList[0];
-            for (let i = 1; i < reqList.length; i++) if (reqList[i] > lseMax) lseMax = reqList[i];
-            const smK = 0.0045;
-            let lseSum = 0;
-            for (let i = 0; i < reqList.length; i++) lseSum += Math.exp((reqList[i] - lseMax) / smK);
-            coreR = Math.max(0.015, lseMax + smK * Math.log(Math.max(1.0, lseSum / reqList.length)) + 0.0018);
-            coreCenter = { x: 0, y: 0, z: 0 };
-          } else if (rearWoodPts.length > 0) {
-            let cx = 0, cy = 0, cz = 0;
-            for (let i = 0; i < rearWoodPts.length; i++) {
-              cx += rearWoodPts[i].x; cy += rearWoodPts[i].y; cz += rearWoodPts[i].z;
-            }
-            cx /= rearWoodPts.length; cy /= rearWoodPts.length; cz /= rearWoodPts.length;
-
-            if (spec.meanDir && spec.clusterLen > 0.16) {
-              const pull = Math.min(0.008, spec.maxDiag * 0.18 * Math.min(1, (spec.clusterLen - 0.16) / 0.55));
-              cx += spec.meanDir.x * pull;
-              cy += spec.meanDir.y * pull;
-              cz += spec.meanDir.z * pull;
-            }
-
-            for (let it = 0; it < 4; it++) {
-              let farIdx = 0, farDist = -1;
-              for (let i = 0; i < rearWoodPts.length; i++) {
-                const pt = rearWoodPts[i];
-                const d = Math.hypot(pt.x - cx, pt.y - cy, pt.z - cz) + pt.pad;
-                if (d > farDist) { farDist = d; farIdx = i; }
-              }
-              const fp = rearWoodPts[farIdx];
-              const pull = 0.22 / (it + 1);
-              cx += (fp.x - cx) * pull;
-              cy += (fp.y - cy) * pull;
-              cz += (fp.z - cz) * pull;
-            }
-
-            let reqR = 0.012;
-            for (let i = 0; i < rearWoodPts.length; i++) {
-              const pt = rearWoodPts[i];
-              const d = Math.hypot(pt.x - cx, pt.y - cy, pt.z - cz) + pt.pad;
-              if (d > reqR) reqR = d;
-            }
-            const fullSphR = hubSphereR > 0 ? hubSphereR : ((spec.maxDiag || 0.025) + (spec.pad || 0.002) + rHub);
-            coreCenter = { x: cx, y: cy, z: cz };
-            coreR = Math.min(fullSphR * 0.94, Math.max(0.015, reqR));
-          }
-
-          // Pass 2: Sleeve emergence & length
-          const sleeveScale = Math.max(0.32, Math.min(1.85, baseSleeveLen / 0.048));
-
-          const sleeves = prelim.map((pl) => {
-            const cProj = coreCenter.x * pl.uOut.x + coreCenter.y * pl.uOut.y + coreCenter.z * pl.uOut.z;
-            const dxC = coreCenter.x - pl.uOut.x * cProj;
-            const dyC = coreCenter.y - pl.uOut.y * cProj;
-            const dzC = coreCenter.z - pl.uOut.z * cProj;
-            const cPerp2 = dxC * dxC + dyC * dyC + dzC * dzC;
-            const zCoreExit = Math.max(0.008, cProj + Math.sqrt(Math.max(0, coreR * coreR - cPerp2)));
-
-            let L;
-            let pastCutL = 0;
-            let desiredL = 0;
-
-            if (smoothContinuous) {
-              // Pure C-infinity analytical pairwise clearance — zero discrete scan jumps!
-              const zCandidates = [zCoreExit * 0.94];
-              for (let oi = 0; oi < prelim.length; oi++) {
-                if (oi === pl.idx) continue;
-                const o = prelim[oi];
-                const cosT = Math.max(-0.98, Math.min(0.98,
-                  pl.uOut.x * o.uOut.x + pl.uOut.y * o.uOut.y + pl.uOut.z * o.uOut.z
-                ));
-                const sinT = Math.sqrt(Math.max(0.08, 1 - cosT * cosT));
-                const rMe = Math.hypot(pl.hw, pl.hh) + pl.rHub * 0.55;
-                const rOt = Math.hypot(o.hw, o.hh) + o.rHub * 0.55;
-                const posCos = Math.max(0, cosT);
-                const zPair = ((rOt + rMe * posCos) / sinT) * 0.72;
-                zCandidates.push(Math.min(0.068, zPair));
-              }
-              let zm = zCandidates[0];
-              for (let i = 1; i < zCandidates.length; i++) if (zCandidates[i] > zm) zm = zCandidates[i];
-              let zs = 0;
-              for (let i = 0; i < zCandidates.length; i++) zs += Math.exp((zCandidates[i] - zm) / 0.006);
-              const zEmerge = zm + 0.006 * Math.log(Math.max(1.0, zs));
-              const visibleCollar = (0.0115 + 0.0105 * pl.heaviness) * sleeveScale;
-              L = Math.min(pl.maxSafeL, Math.max(0.026, zEmerge + visibleCollar + pl.rArc));
-            } else {
-              let zNeighborExit = 0.008;
-              const scanCap = Math.min(pl.maxSafeL - 0.012, zCoreExit + (0.022 + 0.010 * pl.heaviness));
-              const sampleOffsets = [
-                [0, 0],
-                [ pl.hw * 0.48, 0], [-pl.hw * 0.48, 0],
-                [0,  pl.hh * 0.48], [0, -pl.hh * 0.48]
-              ];
-              for (let z = 0.008; z <= scanCap; z += 0.0006) {
-                const cx = pl.uOut.x * z, cy = pl.uOut.y * z, cz = pl.uOut.z * z;
-                let touched = false;
-                for (let oi = 0; oi < prelim.length && !touched; oi++) {
-                  if (oi === pl.idx) continue;
-                  const o = prelim[oi];
-                  const oMaxCheck = Math.max(0.038, coreR + (0.012 + 0.010 * o.heaviness));
-                  for (let si = 0; si < sampleOffsets.length; si++) {
-                    const sx = cx + pl.ux.x * sampleOffsets[si][0] + pl.uy.x * sampleOffsets[si][1];
-                    const sy = cy + pl.ux.y * sampleOffsets[si][0] + pl.uy.y * sampleOffsets[si][1];
-                    const sz = cz + pl.ux.z * sampleOffsets[si][0] + pl.uy.z * sampleOffsets[si][1];
-                    const olz = sx * o.uOut.x + sy * o.uOut.y + sz * o.uOut.z;
-                    if (olz < -0.006 || olz > oMaxCheck) continue;
-                    const olx = sx * o.ux.x + sy * o.ux.y + sz * o.ux.z;
-                    const oly = sx * o.uy.x + sy * o.uy.y + sz * o.uy.z;
-                    const dx = Math.abs(olx) - o.hw;
-                    const dy = Math.abs(oly) - o.hh;
-                    const d2 = Math.hypot(dx > 0 ? dx : 0, dy > 0 ? dy : 0) + Math.min(dx > dy ? dx : dy, 0);
-                    if (d2 <= o.rHub * 0.92) { touched = true; break; }
-                  }
-                }
-                if (touched) zNeighborExit = z;
-              }
-
-              const zEmerge = Math.max(zCoreExit * 0.92, zNeighborExit);
-              const visibleCollar = (0.0105 + 0.0095 * pl.heaviness) * sleeveScale;
-
-              pastCutL = pl.maxCutZ !== null ? (pl.maxCutZ + minWoodCollar + pl.rArc) : 0;
-              desiredL = zEmerge + visibleCollar + pl.rArc;
-              const minVisibleL = zCoreExit + (0.0075 + 0.0030 * pl.heaviness) + pl.rArc;
-
-              if (tightHub) {
-                L = Math.max(desiredL, minVisibleL, pastCutL);
-              } else {
-                const minClearLen = hubSphereR > 0
-                  ? (hubSphereR + pl.rArc + 0.010)
-                  : (spec.maxDiag * 0.90 + rHub + pl.rArc + 0.008);
-                L = Math.max(desiredL, minClearLen, pastCutL);
-              }
-              L = Math.min(pl.maxSafeL, Math.max(0.020, L));
-            }
-
-            const zArcStart = Math.max(0.009, L - pl.rArc);
-            const hasUncutMouth = pl.maxCutZ === null || zArcStart >= (pl.maxCutZ - 0.0005);
-
-            const coreBack = (isShellFirst || isSphereMorph)
-              ? 0.0025
-              : (spec.hubMode === 'rounded-core' ? Math.max(0, Math.min(spec.woodMaxR * 0.85, Math.max(0, -pl.minWoodZ))) : 0);
-
-            const cutItem = cutItemsById ? cutItemsById.get(pl.strut.id) : null;
-            let woodFaces = null;
-            if (isWoodWrap && typeof StrutCutter !== 'undefined') {
-              let poly = (cutItem && cutItem.jointPoly) ? cutItem.jointPoly : StrutCutter.createStrutBoxPolyhedron(pl.strut);
-              const zCutD = (P.x * pl.uOut.x + P.y * pl.uOut.y + P.z * pl.uOut.z) + zArcStart;
-              poly = StrutCutter.clipPolyhedron(poly, pl.uOut, zCutD, { isCut: false, tag: 'sleeveCap' });
-              woodFaces = ShellGenerator._buildConvexPolyData(poly);
-            }
-
-            return {
-              idx: pl.idx, strut: pl.strut, uOut: pl.uOut, ux: pl.ux, uy: pl.uy,
-              hw: pl.hw, hh: pl.hh, wideHalf: pl.wideHalf, thinHalf: pl.thinHalf,
-              isSlender: pl.isSlender, heaviness: pl.heaviness, sizeScale: pl.sizeScale,
-              wall: pl.wall, epoxySpace: pl.epoxySpace, epoxyTip: pl.epoxyTip,
-              rHub: pl.rHub, rArc: pl.rArc,
-              L, zArcStart, zCoreExit, coreBack,
-              maxCutZ: pl.maxCutZ,
-              hasUncutMouth,
-              extendedPastCut: !smoothContinuous && pl.maxCutZ !== null && pastCutL > desiredL + 0.0005,
-              woodFaces,
-              shellFirst: isShellFirst || isSphereMorph,
-              roundEnds: spec.hubMode === 'rounded-core'
-            };
-          });
-
-          const desc = {
-            P, sleeves, wall, epoxySpace, rHub, rArc,
-            hubMode: spec.hubMode,
-            hubMorph,
-            woodMaxR: spec.woodMaxR,
-            maxWideHalf: spec.maxWideHalf || 0.02,
-            hubSphereR,
-            hubSphereEnabled: hubSphereR > 0,
-            coreCenter,
-            coreR,
-            centerOffset: spec.centerOffset,
-            backDir: tightHub ? null : spec.backDir,
-            backPlaneDist: tightHub ? null : spec.backPlaneDist,
-            outerBackDist,
-            kBack,
-            maxDiag: spec.maxDiag,
-            shellFirst: isShellFirst,
-            sphereMorph: isSphereMorph,
-            smoothContinuous
-          };
-
-          // Pass 3: Exact wood-vertex containment check (skipped in smoothContinuous mode to guarantee zero discrete step-jumps)
-          if (!smoothContinuous && (isShellFirst || isSphereMorph || spec.hubMode === 'sphere') && hubVerifyPts.length > 0) {
-            for (let pass = 0; pass < 3; pass++) {
-              let worstCoreDeficit = 0;
-              let worstSphereDeficit = 0;
-              for (let i = 0; i < hubVerifyPts.length; i++) {
-                const vp = hubVerifyPts[i];
-                const sl = sleeves[vp.sleeveIdx];
-                if (sl && vp.lz > sl.zArcStart - 0.002) continue;
-                const dVal = ShellGenerator._evalOuterSDF(P.x + vp.x, P.y + vp.y, P.z + vp.z, desc, blendR);
-                const deficit = dVal + vp.reqDepth;
-                if (deficit > worstCoreDeficit) worstCoreDeficit = deficit;
-
-                if (desc.hubSphereR > 0 && vp.lz <= 0.015) {
-                  const sDist = Math.hypot(vp.x, vp.y, vp.z) - desc.hubSphereR + vp.reqDepth;
-                  if (sDist > worstSphereDeficit) worstSphereDeficit = sDist;
-                }
-              }
-              if (worstCoreDeficit <= 0.0002 && worstSphereDeficit <= 0.0002) break;
-              if (worstCoreDeficit > 0.0002) {
-                desc.coreR += Math.min(0.012, worstCoreDeficit * 1.08 + 0.0004);
-              }
-              if (worstSphereDeficit > 0.0002) {
-                desc.hubSphereR += Math.min(0.014, worstSphereDeficit * 1.08 + 0.0005);
               }
             }
           }
-
-          return desc;
+        } else {
+          for (const sx of [-1, 1]) {
+            for (const sy of [-1, 1]) {
+              const qx = ux.x * (sx * hw) + uy.x * (sy * hh);
+              const qy = ux.y * (sx * hw) + uy.y * (sy * hh);
+              const qz = ux.z * (sx * hw) + uy.z * (sy * hh);
+              rearWoodPts.push({ x: qx, y: qy, z: qz, pad: wall + slEpoxyHub * 0.65 });
+              const reqR = Math.hypot(qx, qy, qz) + wall + Math.max(0.0016, slEpoxyHub * 0.45);
+              if (reqR > maxHubCutSphereReqR) maxHubCutSphereReqR = reqR;
+            }
+          }
         }
+
+        const maxSafeL = s.centerLength
+          ? Math.min(s.centerLength * 0.45, Math.max(baseSleeveLen * 1.6, 0.135))
+          : Math.max(baseSleeveLen * 1.6, 0.135);
+
+        return {
+          idx, strut: s, uOut, ux, uy,
+          hw, hh, wideHalf, thinHalf, maxCross, minCross, isSlender, heaviness, sizeScale,
+          wall, epoxySpace: slEpoxyHub, epoxyTip: slEpoxyTip,
+          rHub: slRHub, rArc: slRArc,
+          maxSafeL,
+          maxCutZ: isFinite(maxCutZ) ? maxCutZ : null,
+          minWoodZ: isFinite(minWoodZ) ? minWoodZ : 0
+        };
+      });
+
+      if (opts.fixedHubSphereR && opts.fixedHubSphereR > 0) {
+        hubSphereR = Math.max(opts.fixedHubSphereR, maxHubCutSphereReqR + 0.0005);
+      } else if (hubSphereR > 0 && maxHubCutSphereReqR > hubSphereR) {
+        hubSphereR = Math.min(spec.hubSphereR + 0.022, maxHubCutSphereReqR + 0.0008);
+      }
+
+      let coreCenter = { x: 0, y: 0, z: 0 };
+      let coreR = Math.max(0.014, spec.maxWideHalf * 0.85 + rHub * 0.65);
+
+      if (smoothContinuous && prelim.length > 0) {
+        const reqList = prelim.map(pl => Math.hypot(pl.hw, pl.hh) * 0.94 + pl.rHub * 0.82);
+        let lseMax = reqList[0];
+        for (let i = 1; i < reqList.length; i++) if (reqList[i] > lseMax) lseMax = reqList[i];
+        const smK = 0.0045;
+        let lseSum = 0;
+        for (let i = 0; i < reqList.length; i++) lseSum += Math.exp((reqList[i] - lseMax) / smK);
+        coreR = Math.max(0.015, lseMax + smK * Math.log(Math.max(1.0, lseSum / reqList.length)) + 0.0018);
+        coreCenter = { x: 0, y: 0, z: 0 };
+      } else if (rearWoodPts.length > 0) {
+        let cx = 0, cy = 0, cz = 0;
+        for (let i = 0; i < rearWoodPts.length; i++) {
+          cx += rearWoodPts[i].x; cy += rearWoodPts[i].y; cz += rearWoodPts[i].z;
+        }
+        cx /= rearWoodPts.length; cy /= rearWoodPts.length; cz /= rearWoodPts.length;
+
+        if (spec.meanDir && spec.clusterLen > 0.16) {
+          const pull = Math.min(0.008, spec.maxDiag * 0.18 * Math.min(1, (spec.clusterLen - 0.16) / 0.55));
+          cx += spec.meanDir.x * pull;
+          cy += spec.meanDir.y * pull;
+          cz += spec.meanDir.z * pull;
+        }
+
+        for (let it = 0; it < 4; it++) {
+          let farIdx = 0, farDist = -1;
+          for (let i = 0; i < rearWoodPts.length; i++) {
+            const pt = rearWoodPts[i];
+            const d = Math.hypot(pt.x - cx, pt.y - cy, pt.z - cz) + pt.pad;
+            if (d > farDist) { farDist = d; farIdx = i; }
+          }
+          const fp = rearWoodPts[farIdx];
+          const pull = 0.22 / (it + 1);
+          cx += (fp.x - cx) * pull;
+          cy += (fp.y - cy) * pull;
+          cz += (fp.z - cz) * pull;
+        }
+
+        let reqR = 0.012;
+        for (let i = 0; i < rearWoodPts.length; i++) {
+          const pt = rearWoodPts[i];
+          const d = Math.hypot(pt.x - cx, pt.y - cy, pt.z - cz) + pt.pad;
+          if (d > reqR) reqR = d;
+        }
+        const fullSphR = hubSphereR > 0 ? hubSphereR : ((spec.maxDiag || 0.025) + (spec.pad || 0.002) + rHub);
+        coreCenter = { x: cx, y: cy, z: cz };
+        coreR = Math.min(fullSphR * 0.94, Math.max(0.015, reqR));
+      }
+
+      const sleeveScale = Math.max(0.32, Math.min(1.85, baseSleeveLen / 0.048));
+
+      const sleeves = prelim.map((pl) => {
+        const cProj = coreCenter.x * pl.uOut.x + coreCenter.y * pl.uOut.y + coreCenter.z * pl.uOut.z;
+        const dxC = coreCenter.x - pl.uOut.x * cProj;
+        const dyC = coreCenter.y - pl.uOut.y * cProj;
+        const dzC = coreCenter.z - pl.uOut.z * cProj;
+        const cPerp2 = dxC * dxC + dyC * dyC + dzC * dzC;
+        const zCoreExit = Math.max(0.008, cProj + Math.sqrt(Math.max(0, coreR * coreR - cPerp2)));
+
+        let L;
+        let pastCutL = 0;
+        let desiredL = 0;
+
+        if (smoothContinuous) {
+          const zCandidates = [zCoreExit * 0.94];
+          for (let oi = 0; oi < prelim.length; oi++) {
+            if (oi === pl.idx) continue;
+            const o = prelim[oi];
+            const cosT = Math.max(-0.98, Math.min(0.98,
+              pl.uOut.x * o.uOut.x + pl.uOut.y * o.uOut.y + pl.uOut.z * o.uOut.z
+            ));
+            const sinT = Math.sqrt(Math.max(0.08, 1 - cosT * cosT));
+            const rMe = Math.hypot(pl.hw, pl.hh) + pl.rHub * 0.55;
+            const rOt = Math.hypot(o.hw, o.hh) + o.rHub * 0.55;
+            const posCos = Math.max(0, cosT);
+            const zPair = ((rOt + rMe * posCos) / sinT) * 0.72;
+            zCandidates.push(Math.min(0.068, zPair));
+          }
+          let zm = zCandidates[0];
+          for (let i = 1; i < zCandidates.length; i++) if (zCandidates[i] > zm) zm = zCandidates[i];
+          let zs = 0;
+          for (let i = 0; i < zCandidates.length; i++) zs += Math.exp((zCandidates[i] - zm) / 0.006);
+          const zEmerge = zm + 0.006 * Math.log(Math.max(1.0, zs));
+          const visibleCollar = (0.0115 + 0.0105 * pl.heaviness) * sleeveScale;
+          L = Math.min(pl.maxSafeL, Math.max(0.026, zEmerge + visibleCollar + pl.rArc));
+        } else {
+          let zNeighborExit = 0.008;
+          const scanCap = Math.min(pl.maxSafeL - 0.012, zCoreExit + (0.022 + 0.010 * pl.heaviness));
+          const sampleOffsets = [
+            [0, 0],
+            [ pl.hw * 0.48, 0], [-pl.hw * 0.48, 0],
+            [0,  pl.hh * 0.48], [0, -pl.hh * 0.48]
+          ];
+          for (let z = 0.008; z <= scanCap; z += 0.0006) {
+            const cx = pl.uOut.x * z, cy = pl.uOut.y * z, cz = pl.uOut.z * z;
+            let touched = false;
+            for (let oi = 0; oi < prelim.length && !touched; oi++) {
+              if (oi === pl.idx) continue;
+              const o = prelim[oi];
+              const oMaxCheck = Math.max(0.038, coreR + (0.012 + 0.010 * o.heaviness));
+              for (let si = 0; si < sampleOffsets.length; si++) {
+                const sx = cx + pl.ux.x * sampleOffsets[si][0] + pl.uy.x * sampleOffsets[si][1];
+                const sy = cy + pl.ux.y * sampleOffsets[si][0] + pl.uy.y * sampleOffsets[si][1];
+                const sz = cz + pl.ux.z * sampleOffsets[si][0] + pl.uy.z * sampleOffsets[si][1];
+                const olz = sx * o.uOut.x + sy * o.uOut.y + sz * o.uOut.z;
+                if (olz < -0.006 || olz > oMaxCheck) continue;
+                const olx = sx * o.ux.x + sy * o.ux.y + sz * o.ux.z;
+                const oly = sx * o.uy.x + sy * o.uy.y + sz * o.uy.z;
+                const dx = Math.abs(olx) - o.hw;
+                const dy = Math.abs(oly) - o.hh;
+                const d2 = Math.hypot(dx > 0 ? dx : 0, dy > 0 ? dy : 0) + Math.min(dx > dy ? dx : dy, 0);
+                if (d2 <= o.rHub * 0.92) { touched = true; break; }
+              }
+            }
+            if (touched) zNeighborExit = z;
+          }
+
+          const zEmerge = Math.max(zCoreExit * 0.92, zNeighborExit);
+          const visibleCollar = (0.0105 + 0.0095 * pl.heaviness) * sleeveScale;
+
+          pastCutL = pl.maxCutZ !== null ? (pl.maxCutZ + minWoodCollar + pl.rArc) : 0;
+          desiredL = zEmerge + visibleCollar + pl.rArc;
+          const minVisibleL = zCoreExit + (0.0075 + 0.0030 * pl.heaviness) + pl.rArc;
+
+          if (tightHub) {
+            L = Math.max(desiredL, minVisibleL, pastCutL);
+          } else {
+            const minClearLen = hubSphereR > 0
+              ? (hubSphereR + pl.rArc + 0.010)
+              : (spec.maxDiag * 0.90 + rHub + pl.rArc + 0.008);
+            L = Math.max(desiredL, minClearLen, pastCutL);
+          }
+          L = Math.min(pl.maxSafeL, Math.max(0.020, L));
+        }
+
+        const zArcStart = Math.max(0.009, L - pl.rArc);
+        const hasUncutMouth = pl.maxCutZ === null || zArcStart >= (pl.maxCutZ - 0.0005);
+
+        const coreBack = (isShellFirst || isSphereMorph)
+          ? 0.0025
+          : (spec.hubMode === 'rounded-core' ? Math.max(0, Math.min(spec.woodMaxR * 0.85, Math.max(0, -pl.minWoodZ))) : 0);
+
+        const cutItem = cutItemsById ? cutItemsById.get(pl.strut.id) : null;
+        let woodFaces = null;
+        if (isWoodWrap && typeof StrutCutter !== 'undefined') {
+          let poly = (cutItem && cutItem.jointPoly) ? cutItem.jointPoly : StrutCutter.createStrutBoxPolyhedron(pl.strut);
+          const zCutD = (P.x * pl.uOut.x + P.y * pl.uOut.y + P.z * pl.uOut.z) + zArcStart;
+          poly = StrutCutter.clipPolyhedron(poly, pl.uOut, zCutD, { isCut: false, tag: 'sleeveCap' });
+          woodFaces = ShellGenerator._buildConvexPolyData(poly);
+        }
+
+        return {
+          idx: pl.idx, strut: pl.strut, uOut: pl.uOut, ux: pl.ux, uy: pl.uy,
+          hw: pl.hw, hh: pl.hh, wideHalf: pl.wideHalf, thinHalf: pl.thinHalf,
+          isSlender: pl.isSlender, heaviness: pl.heaviness, sizeScale: pl.sizeScale,
+          wall: pl.wall, epoxySpace: pl.epoxySpace, epoxyTip: pl.epoxyTip,
+          rHub: pl.rHub, rArc: pl.rArc,
+          L, zArcStart, zCoreExit, coreBack,
+          maxCutZ: pl.maxCutZ,
+          hasUncutMouth,
+          extendedPastCut: !smoothContinuous && pl.maxCutZ !== null && pastCutL > desiredL + 0.0005,
+          woodFaces,
+          shellFirst: isShellFirst || isSphereMorph,
+          roundEnds: spec.hubMode === 'rounded-core'
+        };
+      });
+
+      const desc = {
+        P, sleeves, wall, epoxySpace, rHub, rArc,
+        hubMode: spec.hubMode,
+        hubMorph,
+        woodMaxR: spec.woodMaxR,
+        maxWideHalf: spec.maxWideHalf || 0.02,
+        hubSphereR,
+        hubSphereEnabled: hubSphereR > 0,
+        coreCenter,
+        coreR,
+        centerOffset: spec.centerOffset,
+        backDir: tightHub ? null : spec.backDir,
+        backPlaneDist: tightHub ? null : spec.backPlaneDist,
+        outerBackDist,
+        kBack,
+        maxDiag: spec.maxDiag,
+        shellFirst: isShellFirst,
+        sphereMorph: isSphereMorph,
+        smoothContinuous
+      };
+
+      if (!smoothContinuous && (isShellFirst || isSphereMorph || spec.hubMode === 'sphere') && hubVerifyPts.length > 0) {
+        for (let pass = 0; pass < 3; pass++) {
+          let worstCoreDeficit = 0;
+          let worstSphereDeficit = 0;
+          for (let i = 0; i < hubVerifyPts.length; i++) {
+            const vp = hubVerifyPts[i];
+            const sl = sleeves[vp.sleeveIdx];
+            if (sl && vp.lz > sl.zArcStart - 0.002) continue;
+            const dVal = ShellGenerator._evalOuterSDF(P.x + vp.x, P.y + vp.y, P.z + vp.z, desc, blendR);
+            const deficit = dVal + vp.reqDepth;
+            if (deficit > worstCoreDeficit) worstCoreDeficit = deficit;
+
+            if (desc.hubSphereR > 0 && vp.lz <= 0.015) {
+              const sDist = Math.hypot(vp.x, vp.y, vp.z) - desc.hubSphereR + vp.reqDepth;
+              if (sDist > worstSphereDeficit) worstSphereDeficit = sDist;
+            }
+          }
+          if (worstCoreDeficit <= 0.0002 && worstSphereDeficit <= 0.0002) break;
+          if (worstCoreDeficit > 0.0002) {
+            desc.coreR += Math.min(0.012, worstCoreDeficit * 1.08 + 0.0004);
+          }
+          if (worstSphereDeficit > 0.0002) {
+            desc.hubSphereR += Math.min(0.014, worstSphereDeficit * 1.08 + 0.0005);
+          }
+        }
+      }
+
+      return desc;
+    }
   /**
    * Exact 2D signed distance outside sleeve `sl`'s rectangular wood cross-section
    * (0 right on the wood surface, >0 outside wood, <0 inside wood).
@@ -858,15 +852,22 @@ class ShellGenerator {
         stepPass(-0.265);
       }
     }
+
   static _clipBullnoseWoodSocket(verts, tris, desc, sl, socketClear = 0.00025) {
         const P = desc.P;
         const vCount = verts.length / 3;
         const vOutFlag = new Uint8Array(vCount);
         const vD2 = new Float32Array(vCount);
-        // Guard minimum axial distance so socket clipping can NEVER punch a hole in the middle of the hub!
-        const zMinCheck = (desc.sphereMorph && desc.hubMorph > 0.72)
-          ? 0.010
-          : Math.max(0.012, sl.zArcStart + sl.rArc * 0.25);
+
+        let zMinCheck = Math.max(0.013, sl.zArcStart + sl.rArc * 0.35);
+        if (desc.sphereMorph) {
+          const m = desc.hubMorph !== undefined ? desc.hubMorph : 0.0;
+          const retractU = Math.max(0, Math.min(1, (m - 0.30) / 0.68));
+          const sRetract = retractU * retractU * (3 - 2 * retractU);
+          const lenScale = 1.0 - 0.58 * sRetract;
+          const zArcEff = Math.max(0.006, sl.zArcStart * lenScale);
+          zMinCheck = Math.max(0.010, zArcEff + sl.rArc * 0.30);
+        }
 
         for (let vi = 0; vi < vCount; vi++) {
           const i3 = vi * 3;

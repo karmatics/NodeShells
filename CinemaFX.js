@@ -29,35 +29,36 @@ class CinemaFX {
     return c0.lerp(c1, s);
   }
 
-  /**
-   * Solid, pure, rich glossy resin/lacquer PBR material tuned specifically for
-   * Three.js ACESFilmicToneMapping + venice_sunset_1k.hdr environment reflections.
-   * No translucent epoxy bleed-through, no emissive glow, no fake softbox ribbons.
-   */
   static createRichGlossMaterial(THREE, opts = {}) {
-    const MatCls = THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial;
-    const col = opts.color ? new THREE.Color(opts.color) : new THREE.Color('#c4121f');
-    const clipPlanes = opts.clippingPlanes || [];
+      const MatCls = THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial;
+      const col = opts.color ? new THREE.Color(opts.color) : new THREE.Color('#c4121f');
+      const opacity = opts.opacity !== undefined ? Math.max(0.0, Math.min(1.0, opts.opacity)) : 1.0;
+      const isTransparent = opacity < 0.992;
+      const clipPlanes = opts.clippingPlanes || [];
 
-    return new MatCls({
-      color: col.clone(),
-      emissive: new THREE.Color(0x000000),
-      emissiveIntensity: 0.0,
-      roughness: opts.roughness !== undefined ? opts.roughness : 0.14,
-      metalness: opts.metalness !== undefined ? opts.metalness : 0.0,
-      clearcoat: opts.clearcoat !== undefined ? opts.clearcoat : 0.65,
-      clearcoatRoughness: opts.clearcoatRoughness !== undefined ? opts.clearcoatRoughness : 0.09,
-      ior: opts.ior !== undefined ? opts.ior : 1.49,
-      reflectivity: opts.reflectivity !== undefined ? opts.reflectivity : 0.62,
-      envMapIntensity: opts.envMapIntensity !== undefined ? opts.envMapIntensity : 1.05,
-      transparent: false,
-      opacity: 1.0,
-      depthWrite: true,
-      side: opts.isCutaway ? THREE.DoubleSide : THREE.FrontSide,
-      clippingPlanes: clipPlanes
-    });
-  }
+      // Use FrontSide when transparent so dark smoked glass shows the mitered wood cleanly without muddy double-overlap
+      const side = opts.isCutaway
+        ? THREE.DoubleSide
+        : (isTransparent ? THREE.FrontSide : THREE.FrontSide);
 
+      return new MatCls({
+        color: col.clone(),
+        emissive: new THREE.Color(0x000000),
+        emissiveIntensity: 0.0,
+        roughness: opts.roughness !== undefined ? opts.roughness : 0.14,
+        metalness: opts.metalness !== undefined ? opts.metalness : 0.0,
+        clearcoat: opts.clearcoat !== undefined ? opts.clearcoat : 0.65,
+        clearcoatRoughness: opts.clearcoatRoughness !== undefined ? opts.clearcoatRoughness : 0.09,
+        ior: opts.ior !== undefined ? opts.ior : 1.49,
+        reflectivity: opts.reflectivity !== undefined ? opts.reflectivity : 0.62,
+        envMapIntensity: opts.envMapIntensity !== undefined ? opts.envMapIntensity : 1.05,
+        transparent: isTransparent,
+        opacity,
+        depthWrite: !isTransparent,
+        side,
+        clippingPlanes: clipPlanes
+      });
+    }
   /**
    * Lickable Blown-Glass / Sugar-Rush Candy-Gel material with smooth live morphing between:
    *   - Lickable Candy Gem (matteMix = 0, frostedMix = 0, clearGlass = 0)
