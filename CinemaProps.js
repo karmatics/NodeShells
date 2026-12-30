@@ -607,6 +607,107 @@ class CinemaProps {
     }
     return grp;
   }
+
+  static pickSawCameraAndFocus(THREE, heroPos, beamEntries, preferredDir = null) {
+    const pref = (preferredDir ? preferredDir.clone() : new THREE.Vector3(0.35, 0.16, 0.92)).normalize();
+    let bestFocus = beamEntries[0] || null;
+    let bestZoomDir = pref.clone();
+    let bestAvgCutNormal = new THREE.Vector3(0, 0, 1);
+    let bestScore = -Infinity;
+
+    for (const be of beamEntries) {
+      if (!be.chunks || !be.chunks.length) continue;
+      const sDir = be.outDir.clone().normalize();
+      const avgN = new THREE.Vector3();
+      for (const ch of be.chunks) avgN.add(ch.cutNormal);
+      if (avgN.lengthSq() < 1e-4) avgN.copy(sDir).negate();
+      else avgN.normalize();
+
+      // Search camera directions that look straight onto the FRONT of the freshly revealed cut faces!
+      let bestDirForBeam = pref.clone();
+      let bestDirScore = -Infinity;
+      for (const yVal of [0.06, 0.18, 0.30, 0.42]) {
+        const hr = Math.sqrt(Math.max(0.01, 1 - yVal * yVal));
+        for (let ai = 0; ai < 24; ai++) {
+          const az = (ai / 24) * Math.PI * 2;
+          const cand = new THREE.Vector3(Math.cos(az) * hr, yVal, Math.sin(az) * hr).normalize();
+          const frontDot = cand.dot(avgN);
+          if (frontDot < 0.38) continue; // MUST see the revealed front cut faces!
+          const stickPerp = 1.0 - Math.abs(cand.dot(sDir));
+          if (stickPerp < 0.32) continue;
+
+          let cutBalance = 0;
+          for (const ch of be.chunks) {
+            const d = cand.dot(ch.cutNormal);
+            cutBalance += Math.max(-0.5, d) * 1.4 - Math.abs(Math.abs(d) - 0.65) * 0.4;
+          }
+          cutBalance /= be.chunks.length;
+
+          const score = frontDot * 3.0 + stickPerp * 1.4 + cutBalance + cand.dot(pref) * 0.35;
+          if (score > bestDirScore) {
+            bestDirScore = score;
+            bestDirForBeam = cand;
+          }
+        }
+      }
+
+      const beamScore = bestDirScore + be.chunks.length * 1.6 + (be.strut.w + be.strut.h) * 10;
+      if (beamScore > bestScore) {
+        bestScore = beamScore;
+        bestFocus = be;
+        bestZoomDir = bestDirForBeam;
+        bestAvgCutNormal = avgN;
+      }
+    }
+
+    return { focusEntry: bestFocus, zoomDir: bestZoomDir, avgCutNormal: bestAvgCutNormal };
+  }
+
+  static evalSawTravelArc(THREE, prevExit, nextEntry, heroPos, outDir, trU) {
+    const axis = outDir.clone().normalize();
+    const rel0 = prevExit.pos.clone().sub(heroPos);
+    const rel1 = nextEntry.pos.clone().sub(heroPos);
+
+    const z0 = rel0.dot(axis);
+    const z1 = rel1.dot(axis);
+    const rv0 = rel0.clone().addScaledVector(axis, -z0);
+    const rv1 = rel1.clone().addScaledVector(axis, -z1);
+
+    const r0 = rv0.length();
+    const r1 = rv1.length();
+    const fallback = new THREE.Vector3().crossVectors(axis, new THREE.Vector3(0, 1, 0));
+    if (fallback.lengthSq() < 1e-4) fallback.set(1, 0, 0);
+    fallback.normalize();
+
+    const d0 = r0 > 1e-4 ? rv0.clone().divideScalar(r0) : fallback.clone();
+    const d1 = r1 > 1e-4 ? rv1.clone().divideScalar(r1) : fallback.clone();
+
+    // Slerp radial direction around `axis` (prefer upper side if nearly 180° opposite)
+    let rDir = new THREE.Vector3();
+    const dot = Math.max(-1, Math.min(1, d0.dot(d1)));
+    if (dot > 0.999) {
+      rDir.copy(d1);
+    } else if (dot < -0.94) {
+      let midPerp = new THREE.Vector3().crossVectors(axis, d0).normalize();
+      if (midPerp.y < 0) midPerp.negate();
+      const ang = Math.PI * trU;
+      rDir.copy(d0).multiplyScalar(Math.cos(ang)).addScaledVector(midPerp, Math.sin(ang)).normalize();
+    } else {
+      const theta = Math.acos(dot);
+      const sinT = Math.sin(theta);
+      rDir.copy(d0).multiplyScalar(Math.sin((1 - trU) * theta) / sinT)
+        .addScaledVector(d1, Math.sin(trU * theta) / sinT).normalize();
+    }
+
+    const arc = Math.sin(trU * Math.PI);
+    const safeMinR = Math.max(r0, r1, 0.112);
+    const rCur = (r0 * (1 - trU) + r1 * trU) * (1 - arc) + (safeMinR + 0.032) * arc;
+    const zCur = (z0 * (1 - trU) + z1 * trU) - arc * 0.055;
+
+    const pos = heroPos.clone().addScaledVector(axis, zCur).addScaledVector(rDir, rCur);
+    const quat = prevExit.quat.clone().slerp(nextEntry.quat, trU);
+    return { pos, quat };
+  }
 }
 
 globalThis.CinemaProps = CinemaProps;

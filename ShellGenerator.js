@@ -39,7 +39,7 @@ class ShellGenerator {
         };
 
     const rHub = epoxySpace + wall;
-    const epoxyTip = Math.max(0.0010, epoxySpace * (1 - Math.max(0, Math.min(0.80, hubFlare))));
+    const epoxyTip = Math.max(0.0018, epoxySpace * (1 - Math.max(0, Math.min(0.68, hubFlare))));
     const rArc = epoxyTip + wall;
     const isWoodWrap = spec.hubMode === 'wood-wrap';
     const isShellFirst = spec.hubMode === 'shell-first';
@@ -74,11 +74,11 @@ class ShellGenerator {
         Math.max(0, Math.min(1, thinMetric)) * 0.35
       );
       const isSlender = heaviness < 0.25;
-      const sizeScale = 0.50 + 0.50 * heaviness;
+      const sizeScale = 0.62 + 0.38 * heaviness;
 
-      const minEpoxyHub = smoothContinuous ? 0.0012 : 0.0022;
-      const slEpoxyHub = Math.max(minEpoxyHub, epoxySpace * sizeScale);
-      const slEpoxyTip = Math.max(0.0010, slEpoxyHub * (1 - Math.max(0, Math.min(0.72, hubFlare))));
+      // Guarantee sleeve wall + epoxy stays above Surface Nets voxel scale even on slender lath sticks
+      const slEpoxyHub = Math.max(0.0032, epoxySpace * sizeScale);
+      const slEpoxyTip = Math.max(0.0018, slEpoxyHub * (1 - Math.max(0, Math.min(0.64, hubFlare))));
       const slRHub = wall + slEpoxyHub;
       const slRArc = wall + slEpoxyTip;
 
@@ -87,7 +87,7 @@ class ShellGenerator {
       let maxCutZ = -Infinity;
       let minWoodZ = Infinity;
 
-      if (!smoothContinuous && cutItem && cutItem.jointPoly) {
+      if (cutItem && cutItem.jointPoly) {
         const seen = new Set();
         for (let fi = 0; fi < cutItem.jointPoly.length; fi++) {
           const f = cutItem.jointPoly[fi];
@@ -102,7 +102,7 @@ class ShellGenerator {
 
             const radialR = Math.hypot(qx, qy, qz);
             if (isThisEndCut || lz <= 0.012) {
-              const reqR = radialR + wall + Math.max(0.0016, slEpoxyHub * 0.45);
+              const reqR = radialR + wall + Math.max(0.0018, slEpoxyHub * 0.48);
               if (reqR > maxHubCutSphereReqR) maxHubCutSphereReqR = reqR;
             }
 
@@ -110,10 +110,10 @@ class ShellGenerator {
             if (!seen.has(vKey)) {
               seen.add(vKey);
               if (lz <= 0.008) {
-                rearWoodPts.push({ x: qx, y: qy, z: qz, pad: wall + Math.max(0.0018, slEpoxyHub * 0.55) });
+                rearWoodPts.push({ x: qx, y: qy, z: qz, pad: wall + Math.max(0.0020, slEpoxyHub * 0.58) });
               }
               if (lz <= 0.048) {
-                hubVerifyPts.push({ x: qx, y: qy, z: qz, lz, sleeveIdx: idx, reqDepth: wall + 0.0012 });
+                hubVerifyPts.push({ x: qx, y: qy, z: qz, lz, sleeveIdx: idx, reqDepth: wall + 0.0014 });
               }
             }
           }
@@ -124,8 +124,8 @@ class ShellGenerator {
             const qx = ux.x * (sx * hw) + uy.x * (sy * hh);
             const qy = ux.y * (sx * hw) + uy.y * (sy * hh);
             const qz = ux.z * (sx * hw) + uy.z * (sy * hh);
-            rearWoodPts.push({ x: qx, y: qy, z: qz, pad: wall + slEpoxyHub * 0.58 });
-            const reqR = Math.hypot(qx, qy, qz) + wall + Math.max(0.0016, slEpoxyHub * 0.45);
+            rearWoodPts.push({ x: qx, y: qy, z: qz, pad: wall + slEpoxyHub * 0.60 });
+            const reqR = Math.hypot(qx, qy, qz) + wall + Math.max(0.0018, slEpoxyHub * 0.48);
             if (reqR > maxHubCutSphereReqR) maxHubCutSphereReqR = reqR;
           }
         }
@@ -153,18 +153,18 @@ class ShellGenerator {
     }
 
     let coreCenter = { x: 0, y: 0, z: 0 };
-    let coreR = Math.max(0.012, spec.maxWideHalf * 0.78 + rHub * 0.52);
+    let coreR = Math.max(0.014, spec.maxWideHalf * 0.96 + rHub * 0.64);
 
     if (smoothContinuous && prelim.length > 0) {
-      const reqList = prelim.map(pl => Math.hypot(pl.hw, pl.hh) * 0.84 + pl.rHub * 0.64);
+      const reqList = prelim.map(pl => Math.hypot(pl.hw, pl.hh) * 0.98 + pl.rHub * 0.68);
       let lseMax = reqList[0];
       for (let i = 1; i < reqList.length; i++) if (reqList[i] > lseMax) lseMax = reqList[i];
       const smK = 0.0040;
       let lseSum = 0;
       for (let i = 0; i < reqList.length; i++) lseSum += Math.exp((reqList[i] - lseMax) / smK);
-      coreR = Math.max(0.013, lseMax + smK * Math.log(Math.max(1.0, lseSum / reqList.length)));
+      coreR = Math.max(0.015, lseMax + smK * Math.log(Math.max(1.0, lseSum / reqList.length)));
       if (spec.meanDir && spec.clusterLen > 0.16) {
-        const pull = Math.min(0.009, spec.maxDiag * 0.20 * Math.min(1, (spec.clusterLen - 0.16) / 0.52));
+        const pull = Math.min(0.008, spec.maxDiag * 0.18 * Math.min(1, (spec.clusterLen - 0.16) / 0.52));
         coreCenter = { x: spec.meanDir.x * pull, y: spec.meanDir.y * pull, z: spec.meanDir.z * pull };
       }
     } else if (rearWoodPts.length > 0) {
@@ -175,7 +175,7 @@ class ShellGenerator {
       cx /= rearWoodPts.length; cy /= rearWoodPts.length; cz /= rearWoodPts.length;
 
       if (spec.meanDir && spec.clusterLen > 0.16) {
-        const pull = Math.min(0.009, spec.maxDiag * 0.20 * Math.min(1, (spec.clusterLen - 0.16) / 0.52));
+        const pull = Math.min(0.008, spec.maxDiag * 0.18 * Math.min(1, (spec.clusterLen - 0.16) / 0.52));
         cx += spec.meanDir.x * pull;
         cy += spec.meanDir.y * pull;
         cz += spec.meanDir.z * pull;
@@ -195,7 +195,7 @@ class ShellGenerator {
         cz += (fp.z - cz) * pull;
       }
 
-      let reqR = 0.011;
+      let reqR = 0.012;
       for (let i = 0; i < rearWoodPts.length; i++) {
         const pt = rearWoodPts[i];
         const d = Math.hypot(pt.x - cx, pt.y - cy, pt.z - cz) + pt.pad;
@@ -203,10 +203,10 @@ class ShellGenerator {
       }
       const fullSphR = hubSphereR > 0 ? hubSphereR : ((spec.maxDiag || 0.025) + (spec.pad || 0.002) + rHub);
       coreCenter = { x: cx, y: cy, z: cz };
-      coreR = Math.min(fullSphR * 0.90, Math.max(0.013, reqR));
+      coreR = Math.min(fullSphR * 0.92, Math.max(0.014, reqR));
     }
 
-    const sleeveScale = Math.max(0.24, Math.min(2.4, baseSleeveLen / 0.048));
+    const sleeveScale = Math.max(0.35, Math.min(2.0, baseSleeveLen / 0.048));
 
     const sleeves = prelim.map((pl) => {
       const cProj = coreCenter.x * pl.uOut.x + coreCenter.y * pl.uOut.y + coreCenter.z * pl.uOut.z;
@@ -240,8 +240,8 @@ class ShellGenerator {
         let zs = 0;
         for (let i = 0; i < zCandidates.length; i++) zs += Math.exp((zCandidates[i] - zm) / 0.006);
         const zEmerge = zm + 0.006 * Math.log(Math.max(1.0, zs));
-        const visibleCollar = (0.015 + 0.014 * pl.heaviness) * sleeveScale;
-        L = Math.min(pl.maxSafeL, Math.max(0.022, zEmerge * 0.85 + visibleCollar + pl.rArc));
+        const visibleCollar = (0.014 + 0.013 * pl.heaviness) * sleeveScale;
+        L = Math.min(pl.maxSafeL, Math.max(0.025, zEmerge * 0.88 + visibleCollar + pl.rArc));
       } else {
         let zNeighborExit = 0.008;
         const scanCap = Math.min(pl.maxSafeL - 0.012, zCoreExit + (0.022 + 0.010 * pl.heaviness));
@@ -345,7 +345,7 @@ class ShellGenerator {
       smoothContinuous
     };
 
-    if (!smoothContinuous && (isShellFirst || isSphereMorph || spec.hubMode === 'sphere') && hubVerifyPts.length > 0) {
+    if ((isShellFirst || isSphereMorph || spec.hubMode === 'sphere') && hubVerifyPts.length > 0 && desc.hubMorph < 0.85) {
       for (let pass = 0; pass < 4; pass++) {
         let worstCoreDeficit = 0;
         let worstSphereDeficit = 0;
@@ -358,7 +358,7 @@ class ShellGenerator {
           const deficit = dVal + vp.reqDepth;
           if (deficit > 0.0002) {
             if (vp.lz > 0.009 && sl) {
-              sl.rHub += Math.min(0.008, deficit * 1.1 + 0.0003);
+              sl.rHub += Math.min(0.008, deficit * 1.12 + 0.0003);
               sl.rArc = Math.max(sl.rArc, sl.rHub * 0.72);
               anySleeveBumped = true;
             } else if (deficit > worstCoreDeficit) {
@@ -786,76 +786,76 @@ class ShellGenerator {
   }
 
   static _smoothAndProject(verts, tris, evalFn, isoLevel, passes = 10) {
-      const vCount = verts.length / 3;
-      const adjSets = Array.from({ length: vCount }, () => new Set());
-      for (let i = 0; i < tris.length; i += 3) {
-        const a = tris[i], b = tris[i + 1], c = tris[i + 2];
-        adjSets[a].add(b); adjSets[a].add(c);
-        adjSets[b].add(a); adjSets[b].add(c);
-        adjSets[c].add(a); adjSets[c].add(b);
+    const vCount = verts.length / 3;
+    const adjSets = Array.from({ length: vCount }, () => new Set());
+    for (let i = 0; i < tris.length; i += 3) {
+      const a = tris[i], b = tris[i + 1], c = tris[i + 2];
+      adjSets[a].add(b); adjSets[a].add(c);
+      adjSets[b].add(a); adjSets[b].add(c);
+      adjSets[c].add(a); adjSets[c].add(b);
+    }
+    const adj = adjSets.map(s => Array.from(s));
+
+    const tmp = new Float32Array(verts.length);
+    const stepPass = (w) => {
+      for (let vi = 0; vi < vCount; vi++) {
+        const nb = adj[vi];
+        const i3 = vi * 3;
+        if (!nb.length) {
+          tmp[i3] = verts[i3]; tmp[i3 + 1] = verts[i3 + 1]; tmp[i3 + 2] = verts[i3 + 2];
+          continue;
+        }
+        let sx = 0, sy = 0, sz = 0;
+        for (let k = 0; k < nb.length; k++) {
+          const j3 = nb[k] * 3;
+          sx += verts[j3]; sy += verts[j3 + 1]; sz += verts[j3 + 2];
+        }
+        const inv = 1 / nb.length;
+        tmp[i3]     = verts[i3]     + w * (sx * inv - verts[i3]);
+        tmp[i3 + 1] = verts[i3 + 1] + w * (sy * inv - verts[i3 + 1]);
+        tmp[i3 + 2] = verts[i3 + 2] + w * (sz * inv - verts[i3 + 2]);
       }
-      const adj = adjSets.map(s => Array.from(s));
+      for (let i = 0; i < verts.length; i++) verts[i] = tmp[i];
+    };
 
-      const tmp = new Float32Array(verts.length);
-      const stepPass = (w) => {
-        for (let vi = 0; vi < vCount; vi++) {
-          const nb = adj[vi];
-          const i3 = vi * 3;
-          if (!nb.length) {
-            tmp[i3] = verts[i3]; tmp[i3 + 1] = verts[i3 + 1]; tmp[i3 + 2] = verts[i3 + 2];
-            continue;
+    const projectAll = (iters = 3) => {
+      const eps = 0.00025;
+      for (let vi = 0; vi < vCount; vi++) {
+        const i3 = vi * 3;
+        let vx = verts[i3], vy = verts[i3 + 1], vz = verts[i3 + 2];
+        for (let it = 0; it < iters; it++) {
+          const f0 = evalFn(vx, vy, vz) - isoLevel;
+          if (Math.abs(f0) < 1e-5) break;
+          const gx = evalFn(vx + eps, vy, vz) - evalFn(vx - eps, vy, vz);
+          const gy = evalFn(vx, vy + eps, vz) - evalFn(vx, vy - eps, vz);
+          const gz = evalFn(vx, vy, vz + eps) - evalFn(vx, vy, vz - eps);
+          const gLen = Math.hypot(gx, gy, gz);
+          if (gLen > 1e-6) {
+            const s = Math.max(-0.003, Math.min(0.003, f0 / (gLen / (2 * eps))));
+            vx -= (gx / gLen) * s;
+            vy -= (gy / gLen) * s;
+            vz -= (gz / gLen) * s;
           }
-          let sx = 0, sy = 0, sz = 0;
-          for (let k = 0; k < nb.length; k++) {
-            const j3 = nb[k] * 3;
-            sx += verts[j3]; sy += verts[j3 + 1]; sz += verts[j3 + 2];
-          }
-          const inv = 1 / nb.length;
-          tmp[i3]     = verts[i3]     + w * (sx * inv - verts[i3]);
-          tmp[i3 + 1] = verts[i3 + 1] + w * (sy * inv - verts[i3 + 1]);
-          tmp[i3 + 2] = verts[i3 + 2] + w * (sz * inv - verts[i3 + 2]);
         }
-        for (let i = 0; i < verts.length; i++) verts[i] = tmp[i];
-      };
-
-      const projectAll = (iters = 3) => {
-        const eps = 0.00025;
-        for (let vi = 0; vi < vCount; vi++) {
-          const i3 = vi * 3;
-          let vx = verts[i3], vy = verts[i3 + 1], vz = verts[i3 + 2];
-          for (let it = 0; it < iters; it++) {
-            const f0 = evalFn(vx, vy, vz) - isoLevel;
-            if (Math.abs(f0) < 1e-5) break;
-            const gx = evalFn(vx + eps, vy, vz) - evalFn(vx - eps, vy, vz);
-            const gy = evalFn(vx, vy + eps, vz) - evalFn(vx, vy - eps, vz);
-            const gz = evalFn(vx, vy, vz + eps) - evalFn(vx, vy, vz - eps);
-            const gLen = Math.hypot(gx, gy, gz);
-            if (gLen > 1e-6) {
-              const s = Math.max(-0.003, Math.min(0.003, f0 / (gLen / (2 * eps))));
-              vx -= (gx / gLen) * s;
-              vy -= (gy / gLen) * s;
-              vz -= (gz / gLen) * s;
-            }
-          }
-          verts[i3] = vx; verts[i3 + 1] = vy; verts[i3 + 2] = vz;
-        }
-      };
-
-      for (let p = 0; p < passes; p++) {
-        stepPass(0.48);
-        stepPass(-0.495);
-        if (p === 2 || (p > 2 && p % 6 === 0) || p === passes - 1) {
-          projectAll(p === passes - 1 ? 3 : 2);
-        }
+        verts[i3] = vx; verts[i3 + 1] = vy; verts[i3 + 2] = vz;
       }
+    };
 
-      // Gentle final Taubin micro-polish removes microscopic SDF seam ripples while keeping volume intact
-      if (passes >= 12) {
-        stepPass(0.26);
-        stepPass(-0.265);
+    for (let p = 0; p < passes; p++) {
+      stepPass(0.48);
+      stepPass(-0.495);
+      if (p === 2 || (p > 2 && p % 5 === 0) || p === passes - 1) {
+        projectAll(p === passes - 1 ? 3 : 2);
       }
     }
 
+    if (passes >= 12) {
+      stepPass(0.32);
+      stepPass(-0.33);
+      stepPass(0.24);
+      stepPass(-0.245);
+    }
+  }
   static _clipBullnoseWoodSocket(verts, tris, desc, sl, socketClear = 0.00025) {
         const P = desc.P;
         const vCount = verts.length / 3;

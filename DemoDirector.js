@@ -385,6 +385,7 @@ class DemoDirector {
       this._compactBalls.push(bm);
     }
   }
+
   _buildSawCutProps(heroIdx) {
     const ns = this.owner;
     const THREE = ns.app.THREE;
@@ -474,29 +475,14 @@ class DemoDirector {
       this._sawBeamEntries.push({ strut: s, outDir: oDirVec, keptMesh, basePos, chunks });
     }
 
-    let bestScore = -Infinity;
-    for (const be of this._sawBeamEntries) {
-      if (!be.chunks.length) continue;
-      const viewDot = this._bellyDir ? Math.abs(be.outDir.dot(this._bellyDir)) : 0.5;
-      const score = be.chunks.length * 3.5 + (1.0 - viewDot) * 1.2 + (be.strut.w + be.strut.h) * 8;
-      if (score > bestScore) { bestScore = score; this._sawFocusEntry = be; }
-    }
-    if (!this._sawFocusEntry && this._sawBeamEntries.length) this._sawFocusEntry = this._sawBeamEntries[0];
+    const sawPick = CinemaProps.pickSawCameraAndFocus(THREE, this._heroTightCenter || this._heroPos, this._sawBeamEntries, this._bellyDir);
+    this._sawFocusEntry = sawPick.focusEntry;
+    this._sawZoomDir = sawPick.zoomDir;
 
     for (const be of this._sawBeamEntries) {
       if (be !== this._sawFocusEntry) {
         for (const ch of be.chunks) this._sawBgChunks.push(ch);
       }
-    }
-
-    if (this._sawFocusEntry) {
-      const fDir = this._sawFocusEntry.outDir;
-      const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), fDir);
-      if (side.lengthSq() < 0.02) side.set(1, 0, 0);
-      side.normalize();
-      const bDir = this._bellyDir || new THREE.Vector3(0.4, -0.25, 0.88).normalize();
-      if (side.dot(bDir) < 0) side.negate();
-      this._sawZoomDir = bDir.clone().lerp(side, 0.45).normalize();
     }
 
     this._sawBlade = CinemaProps.buildSawBlade(THREE, bladeR);
@@ -507,20 +493,19 @@ class DemoDirector {
   _evalSawCutPose(THREE, ch, localPhase) {
     const pDir = ch.plungeDir || ch.sweepDir;
     const sTan = ch.sweepTan || ch.sweepDir;
-    const waitD = ch.waitDist || 0.115;
+    const waitD = ch.waitDist || 0.118;
     const cutD = ch.cutCenterDist || 0.036;
     const sweepAmp = Math.min(0.022, (ch.halfCross || 0.014) * 0.65);
 
     const pos = ch.centroidWorld.clone().addScaledVector(ch.cutNormal, 0.0012);
     if (localPhase < 0.68) {
       const pU = this._smoother(localPhase / 0.68);
-      const dist = waitD * 0.88 + (cutD - waitD * 0.88) * Math.sin(pU * Math.PI * 0.52);
+      const dist = waitD + (cutD - waitD) * Math.sin(pU * Math.PI * 0.52);
       const tanOff = (-1 + 2 * pU) * sweepAmp;
       pos.addScaledVector(pDir, dist).addScaledVector(sTan, tanOff);
     } else {
-      // Retract WELL CLEAR outside the wood before arcing to next cut!
       const rU = this._smoother((localPhase - 0.68) / 0.32);
-      const dist = cutD + (waitD * 0.96 - cutD) * rU;
+      const dist = cutD + (waitD - cutD) * rU;
       pos.addScaledVector(pDir, dist).addScaledVector(sTan, sweepAmp * (1 - rU * 0.4));
     }
     const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), ch.cutNormal);
@@ -746,6 +731,12 @@ class DemoDirector {
     const cutMap = grp.userData.cutItemsById || null;
     const morphEpoxy = this._getMorphEpoxy();
     const P = ns.model.nodes[heroIdx] || ns.model.nodes[0];
+    const boxHalf = Math.max(0.135, ((ns.state.sleeveLenMm + 36) / 1000) + 0.045);
+    const fixedBounds = {
+      minX: P.x - boxHalf, maxX: P.x + boxHalf,
+      minY: P.y - boxHalf, maxY: P.y + boxHalf,
+      minZ: P.z - boxHalf, maxZ: P.z + boxHalf
+    };
 
     const makeGlossRed = () => (
       typeof CinemaFX !== 'undefined' && CinemaFX.createRichGlossMaterial
@@ -756,103 +747,78 @@ class DemoDirector {
           })
     );
 
-    if (typeof ShrinkWrapMorph !== 'undefined') {
-      const keyCount = 24;
-      const initDesc = ShellGenerator._buildNodeSleeves(ns.model, heroIdx, {
+    if (typeof CinemaFX !== 'undefined') {
+      this._morphSmokyMat = CinemaFX.createSmokySunglassesMaterial(THREE, { opacity: 0.50 });
+      this._morphAmberBluePair = CinemaFX.createAmberBlueGlowPair(THREE, { shellOpacity: 0.44, epoxyOpacity: 0.96 });
+    }
+    const shRes = (grp.userData.shellResults || []).find(s => s.nodeIdx === heroIdx);
+    if (shRes?.epoxyGeo && this._morphAmberBluePair) {
+      this._morphEpoxyPreviewMesh = new THREE.Mesh(shRes.epoxyGeo, this._morphAmberBluePair.epoxyMat);
+      this._morphEpoxyPreviewMesh.renderOrder = 3;
+      this._morphEpoxyPreviewMesh.visible = false;
+      this._morphEpoxyPreviewMesh.raycast = () => {};
+      shellsGroup.add(this._morphEpoxyPreviewMesh);
+    }
+    if (typeof CinemaProps !== 'undefined' && CinemaProps.buildFingerJointGroup) {
+      this._fingerGroup = CinemaProps.buildFingerJointGroup(THREE, ns.model, {
+        nodeIdx: heroIdx,
+        stubLen: Math.max(0.15, (ns.state.sleeveLenMm / 1000) + 0.07),
+        woodPreset: ns.state.woodPreset || 'walnut',
+        woodLightness: 1.32
+      });
+      this._fingerGroup.position.y = grp.userData?.groundOffsetY || 0;
+      this._fingerGroup.visible = false;
+      grp.add(this._fingerGroup);
+    }
+
+    // Use true ShellGenerator (Surface Nets + crisp open collar clipping) so sleeves NEVER poke or sawtooth!
+    const steps = 64;
+    this._morphFrames = [];
+    const sharedMorphMat = makeGlossRed();
+
+    for (let i = 0; i < steps; i++) {
+      if (this._cancelRequested) break;
+      const u = steps > 1 ? i / (steps - 1) : 0;
+      const m = u < 0.42 ? (1.0 - this._smoother(u / 0.42)) : 0.0;
+      const sleeveWave = u > 0.35 ? Math.sin(((u - 0.35) / 0.65) * Math.PI) : 0.0;
+
+      if (i % 6 === 0 || i === steps - 1) {
+        this._showLoader(`Sculpting Crisp Sleeve Morph ${i + 1} / ${steps}…`);
+        await new Promise(r => setTimeout(r, 0));
+      }
+
+      const sh = ShellGenerator.generateNodeShell(THREE, ns.model, heroIdx, {
         wallThickness: ns.state.wallThicknessMm / 1000,
-        epoxyJacket: morphEpoxy,
-        hubFlare: ns.state.hubFlare,
-        sleeveLen: ns.state.sleeveLenMm / 1000,
+        epoxyJacket: Math.max(0.0042, morphEpoxy),
+        hubFlare: Math.min(0.66, ns.state.hubFlare + sleeveWave * 0.20),
+        sleeveLen: (ns.state.sleeveLenMm + sleeveWave * 22) / 1000,
         sleeveCollar: ns.state.sleeveCollarMm / 1000,
-        blendR: Math.max(13, ns.state.blendRMm) / 1000,
+        blendR: (Math.max(13, ns.state.blendRMm) + sleeveWave * 3) / 1000,
         hubMode: 'sphere-morph',
-        hubMorph: 1.0,
+        hubMorph: m,
         smoothContinuous: true,
         hubBackTuck: ns.state.hubBackTuck,
         hubSpherePad: ns.state.hubSpherePadMm / 1000,
+        fixedBounds,
+        resolution: 76,
+        smoothPasses: 16,
+        smoothNormalPasses: 5,
+        skipEpoxy: true,
         cutItemsById: ns.state.cutEnabled ? cutMap : null
       });
-      const session = ShrinkWrapMorph.createSession(THREE, P, initDesc.hubSphereR || 0.052, 5);
-      const mat = makeGlossRed();
-      const mesh = new THREE.Mesh(session.geo, mat);
+      if (!sh || !sh.shellGeo) continue;
+
+      const mesh = new THREE.Mesh(sh.shellGeo, sharedMorphMat);
       mesh.renderOrder = 6; mesh.visible = false; mesh.raycast = () => {};
       shellsGroup.add(mesh);
 
-      this._morphLiveMesh = mesh;
-      this._morphLiveGeo = session.geo;
-      this._morphLiveMat = mat;
-      this._morphKeyframes = [];
-
-      // Also build 50% Smoky Sunglasses Glass material, Blue-Shell + Yellow-Glow pair, and Finger-Joints!
-      if (typeof CinemaFX !== 'undefined') {
-        this._morphSmokyMat = CinemaFX.createSmokySunglassesMaterial(THREE, { opacity: 0.50 });
-        this._morphAmberBluePair = CinemaFX.createAmberBlueGlowPair(THREE, { shellOpacity: 0.44, epoxyOpacity: 0.96 });
-      }
-      const shRes = (grp.userData.shellResults || []).find(s => s.nodeIdx === heroIdx);
-      if (shRes?.epoxyGeo && this._morphAmberBluePair) {
-        this._morphEpoxyPreviewMesh = new THREE.Mesh(shRes.epoxyGeo, this._morphAmberBluePair.epoxyMat);
-        this._morphEpoxyPreviewMesh.renderOrder = 3;
-        this._morphEpoxyPreviewMesh.visible = false;
-        this._morphEpoxyPreviewMesh.raycast = () => {};
-        shellsGroup.add(this._morphEpoxyPreviewMesh);
-      }
-      if (typeof CinemaProps !== 'undefined' && CinemaProps.buildFingerJointGroup) {
-        this._fingerGroup = CinemaProps.buildFingerJointGroup(THREE, ns.model, {
-          nodeIdx: heroIdx,
-          stubLen: Math.max(0.15, (ns.state.sleeveLenMm / 1000) + 0.07),
-          woodPreset: ns.state.woodPreset || 'walnut',
-          woodLightness: 1.32
-        });
-        this._fingerGroup.position.y = grp.userData?.groundOffsetY || 0;
-        this._fingerGroup.visible = false;
-        grp.add(this._fingerGroup);
-      }
-
-      for (let i = 0; i < keyCount; i++) {
-        if (this._cancelRequested) break;
-        const u = keyCount > 1 ? i / (keyCount - 1) : 0;
-        const m = u < 0.62 ? (1.0 - this._smoother(u / 0.62)) : 0.0;
-        const sleeveWave = u > 0.50 ? Math.sin(((u - 0.50) / 0.50) * Math.PI) : 0.0;
-        const blendR = (Math.max(13, ns.state.blendRMm) + sleeveWave * 4) / 1000;
-
-        if (i % 6 === 0 || i === keyCount - 1) {
-          this._showLoader(`Computing Silky Morph Keyframe ${i + 1} / ${keyCount}…`);
-          await new Promise(r => setTimeout(r, 0));
-        }
-
-        const desc = ShellGenerator._buildNodeSleeves(ns.model, heroIdx, {
-          wallThickness: ns.state.wallThicknessMm / 1000,
-          epoxyJacket: morphEpoxy,
-          hubFlare: Math.min(0.72, ns.state.hubFlare + sleeveWave * 0.24),
-          sleeveLen: (ns.state.sleeveLenMm + sleeveWave * 20) / 1000,
-          sleeveCollar: ns.state.sleeveCollarMm / 1000,
-          blendR,
-          hubMode: 'sphere-morph',
-          hubMorph: m,
-          smoothContinuous: true,
-          hubBackTuck: ns.state.hubBackTuck,
-          hubSpherePad: ns.state.hubSpherePadMm / 1000,
-          cutItemsById: ns.state.cutEnabled ? cutMap : null
-        });
-
-        const evalFn = (x, y, z) => ShellGenerator._evalOuterSDF(x, y, z, desc, blendR);
-        ShrinkWrapMorph.step(session, evalFn, {
-          steps: i === 0 ? 12 : 10,
-          finalProj: 1,
-          maxStep: 0.0024,
-          tangWeight: 0.36,
-          updateGeo: false
-        });
-
-        this._morphKeyframes.push({
-          u,
-          pos: new Float32Array(session.pos),
-          nrm: new Float32Array(session.nrm)
-        });
-      }
+      this._morphFrames.push({
+        m, u, mesh, geo: sh.shellGeo,
+        mat: i === 0 ? sharedMorphMat : null
+      });
     }
+    this._morphKeyframes = [];
   }
-
   _buildZeroZFightFillMeshes(heroIdx, portWorldPos) {
     const ns = this.owner;
     const THREE = ns.app.THREE;
@@ -1767,7 +1733,7 @@ class DemoDirector {
           const ch = focusChunks[k];
           const cStart = cutWinStart + k * cutSlot;
           const cEnd = cStart + cutSlot;
-          const sliceAt = cStart + cutSlot * (k > 0 ? 0.68 : 0.64);
+          const sliceAt = cStart + cutSlot * (k > 0 ? 0.72 : 0.64);
 
           if (localU < sliceAt) {
             ch.mesh.position.copy(ch.basePos);
@@ -1791,22 +1757,15 @@ class DemoDirector {
           if (activeIdx >= 0 && localU < 0.81) {
             this._sawBlade.visible = true;
             const curCh = focusChunks[activeIdx];
-            if (activeIdx > 0 && activeCutPhase < 0.24) {
-              // Smooth open-air parabolic arc around the free beam tip — NEVER crosses through solid wood!
+            if (activeIdx > 0 && activeCutPhase < 0.28 && typeof CinemaProps.evalSawTravelArc === 'function') {
               const prevExit = this._evalSawCutPose(THREE, focusChunks[activeIdx - 1], 1.0);
               const nextEntry = this._evalSawCutPose(THREE, curCh, 0.0);
-              const trU = this._smoother(activeCutPhase / 0.24);
-              const arc = Math.sin(trU * Math.PI);
-              const clearRad = prevExit.pos.clone().add(nextEntry.pos).multiplyScalar(0.5)
-                .sub(this._heroTightCenter || this._heroPos);
-              if (clearRad.lengthSq() < 1e-4) clearRad.set(0, 1, 0);
-              clearRad.normalize();
-              this._sawBlade.position.lerpVectors(prevExit.pos, nextEntry.pos, trU)
-                .addScaledVector(clearRad, arc * 0.065)
-                .addScaledVector(curCh.outDir, -arc * 0.055);
-              this._sawBlade.quaternion.copy(prevExit.quat).slerp(nextEntry.quat, trU);
+              const trU = this._smoother(activeCutPhase / 0.28);
+              const arcPose = CinemaProps.evalSawTravelArc(THREE, prevExit, nextEntry, this._heroTightCenter || this._heroPos, curCh.outDir, trU);
+              this._sawBlade.position.copy(arcPose.pos);
+              this._sawBlade.quaternion.copy(arcPose.quat);
             } else {
-              const cutPhase = activeIdx > 0 ? (activeCutPhase - 0.24) / 0.76 : activeCutPhase;
+              const cutPhase = activeIdx > 0 ? (activeCutPhase - 0.28) / 0.72 : activeCutPhase;
               const pose = this._evalSawCutPose(THREE, curCh, this._clamp01(cutPhase));
               this._sawBlade.position.copy(pose.pos);
               this._sawBlade.quaternion.copy(pose.quat);
@@ -1818,8 +1777,8 @@ class DemoDirector {
         }
 
         if (this._subEl) {
-          if (localU < 0.08) this._subEl.textContent = 'Isolating one raw square board for compound-miter shaping…';
-          else if (localU < 0.81) this._subEl.textContent = '68mm blade slices cleanly through -> wedge drops -> blade arcs around the tip to the next cut!';
+          if (localU < 0.08) this._subEl.textContent = 'Isolating one raw square board — camera facing the cut side!';
+          else if (localU < 0.81) this._subEl.textContent = '68mm blade slices cleanly through -> wedge drops -> blade arcs around the free tip to next cut!';
           else this._subEl.textContent = 'Newly mitered beams slide together and nest cleanly like puzzle pieces!';
         }
       }
@@ -1829,62 +1788,42 @@ class DemoDirector {
     const isSmokyPhase = isMorph && localU >= 0.46 && localU < 0.68;
     const isBlueAmberPhase = isMorph && localU >= 0.68 && localU < 0.88;
 
-    if (this._fingerGroup) {
-      this._fingerGroup.visible = useFingerInMorph && !!layers.wood;
-    }
-    if (this._morphEpoxyPreviewMesh) {
-      this._morphEpoxyPreviewMesh.visible = isBlueAmberPhase && !!layers.epoxy;
-    }
+    if (this._fingerGroup) this._fingerGroup.visible = useFingerInMorph && !!layers.wood;
+    if (this._morphEpoxyPreviewMesh) this._morphEpoxyPreviewMesh.visible = isBlueAmberPhase && !!layers.epoxy;
 
-    if (this._morphLiveMesh && this._morphLiveGeo && this._morphKeyframes && this._morphKeyframes.length > 0) {
-      const showLiveMorph = isMorph && !!layers.shell;
-      this._morphLiveMesh.visible = showLiveMorph;
-      if (showLiveMorph) {
-        const kfs = this._morphKeyframes;
-        const frameU = this._clamp01((localU - 0.03) / 0.42);
-        const scaled = frameU * (kfs.length - 1);
-        const i0 = Math.min(kfs.length - 1, Math.floor(scaled));
-        const i1 = Math.min(kfs.length - 1, i0 + 1);
-        const alpha = scaled - i0;
-        const p0 = kfs[i0].pos, p1 = kfs[i1].pos;
-        const n0 = kfs[i0].nrm, n1 = kfs[i1].nrm;
-        const posArr = this._morphLiveGeo.getAttribute('position').array;
-        const nrmArr = this._morphLiveGeo.getAttribute('normal').array;
-        const invA = 1 - alpha;
-        for (let idx = 0; idx < posArr.length; idx += 3) {
-          posArr[idx]     = p0[idx]     * invA + p1[idx]     * alpha;
-          posArr[idx + 1] = p0[idx + 1] * invA + p1[idx + 1] * alpha;
-          posArr[idx + 2] = p0[idx + 2] * invA + p1[idx + 2] * alpha;
-          let nx = n0[idx]     * invA + n1[idx]     * alpha;
-          let ny = n0[idx + 1] * invA + n1[idx + 1] * alpha;
-          let nz = n0[idx + 2] * invA + n1[idx + 2] * alpha;
-          const nl = Math.hypot(nx, ny, nz) || 1;
-          nrmArr[idx] = nx / nl; nrmArr[idx + 1] = ny / nl; nrmArr[idx + 2] = nz / nl;
-        }
-        this._morphLiveGeo.getAttribute('position').needsUpdate = true;
-        this._morphLiveGeo.getAttribute('normal').needsUpdate = true;
+    const frames = this._morphFrames || [];
+    let activeMorphIdx = -1;
+    if (isMorph && frames.length > 0 && !!layers.shell) {
+      const morphU = this._clamp01(localU < 0.45 ? localU / 0.45 : 1.0);
+      activeMorphIdx = Math.min(frames.length - 1, Math.round(morphU * (frames.length - 1)));
+      const sharedMat = frames[0]?.mat;
+      const activeMat = (isSmokyPhase && this._morphSmokyMat)
+        ? this._morphSmokyMat
+        : ((isBlueAmberPhase && this._morphAmberBluePair) ? this._morphAmberBluePair.shellMat : sharedMat);
 
-        if (isSmokyPhase && this._morphSmokyMat) {
-          this._morphLiveMesh.material = this._morphSmokyMat;
-        } else if (isBlueAmberPhase && this._morphAmberBluePair) {
-          this._morphLiveMesh.material = this._morphAmberBluePair.shellMat;
-        } else if (this._morphLiveMat) {
-          this._morphLiveMesh.material = this._morphLiveMat;
-          const cCol = typeof CinemaFX !== 'undefined' && localU > 0.28 && localU < 0.46
-            ? CinemaFX.sampleCandyColor(THREE, (localU - 0.28) / 0.18)
-            : new THREE.Color('#c4121f');
-          this._morphLiveMat.color.copy(cCol);
-          this._morphLiveMat.opacity = 1.0;
-          this._morphLiveMat.transparent = false;
-          this._morphLiveMat.depthWrite = true;
+      if (sharedMat && activeMat === sharedMat) {
+        const cCol = typeof CinemaFX !== 'undefined' && localU > 0.28 && localU < 0.46
+          ? CinemaFX.sampleCandyColor(THREE, (localU - 0.28) / 0.18)
+          : new THREE.Color('#c4121f');
+        sharedMat.color.copy(cCol);
+      }
+      for (let i = 0; i < frames.length; i++) {
+        const f = frames[i];
+        if (f.mesh) {
+          f.mesh.visible = (i === activeMorphIdx);
+          if (i === activeMorphIdx && activeMat) f.mesh.material = activeMat;
         }
+      }
+    } else {
+      for (let i = 0; i < frames.length; i++) {
+        if (frames[i].mesh) frames[i].mesh.visible = false;
       }
     }
 
     if (isMorph && this._titleEl && this._subEl) {
       if (localU < 0.46) {
-        this._titleEl.textContent = 'Sphere → Sculpted Form-Shell';
-        this._subEl.textContent = '60fps continuous topology morph wraps smoothly around every timber beam!';
+        this._titleEl.textContent = 'Sphere → Crisp Wood-Hugging Form-Shell';
+        this._subEl.textContent = 'Exact Surface Nets + collar clipping wraps cleanly around all 4 sides of every stick.';
       } else if (isSmokyPhase) {
         this._titleEl.textContent = '50% Neutral-Density Smoky Glass + Finger-Joints Inside';
         this._subEl.textContent = 'Sunglasses-tint transparent epoxy reveals interlocking saw-cut finger teeth & kerfs inside!';
@@ -2004,7 +1943,8 @@ class DemoDirector {
     if (shellsGroup && !isTree) {
       shellsGroup.traverse((o) => {
         if (!o.isMesh) return;
-        if (o === this._morphLiveMesh || o === this._morphEpoxyPreviewMesh) return;
+        if (o === this._morphEpoxyPreviewMesh) return;
+        if (this._morphFrames && this._morphFrames.some(f => f.mesh === o)) return;
         if (o.name.startsWith('NodeShell_')) {
           const isHero = (o.name === `NodeShell_${hero}` || o.name.startsWith(`NodeShell_${hero}_`));
           if (isHero) {
