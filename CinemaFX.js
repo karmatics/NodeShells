@@ -186,37 +186,42 @@ class CinemaFX {
     mat.depthWrite = opacity >= 0.94 && clearGlass < 0.1;
   }
 
-  /**
-   * Adds a subtle 3-point jewelry/product studio accent light rig around `focusPos`.
-   * Pass `{ intensityScale: 0.28 }` when letting Venice Sunset HDR drive reflections.
-   */
   static installCinemaLightRig(THREE, scene, focusPos = null, opts = {}) {
-    if (!THREE || !scene) return { group: null, update() {}, dispose() {} };
-    const grp = new THREE.Group();
-    grp.name = 'CinemaStudioLightRig';
-    const scale = opts.intensityScale !== undefined ? opts.intensityScale : 1.0;
+      if (!THREE || !scene) return { group: null, update() {}, dispose() {} };
+      const grp = new THREE.Group();
+      grp.name = 'CinemaStudioLightRig';
+      const baseScale = opts.intensityScale !== undefined ? opts.intensityScale : 1.0;
 
-    const keyLight = new THREE.PointLight(0xfff5e8, 1.15 * scale, 2.2, 1.5);
-    const rimLight = new THREE.PointLight(0xcceeff, 0.95 * scale, 2.2, 1.5);
-    const underFill = new THREE.PointLight(0xffd6c2, 0.55 * scale, 1.8, 1.6);
-    grp.add(keyLight, rimLight, underFill);
-    scene.add(grp);
+      const keyLight = new THREE.PointLight(0xfff1d6, 1.35 * baseScale, 2.8, 1.4);
+      const rimLight = new THREE.PointLight(0xbbeeff, 1.15 * baseScale, 2.8, 1.4);
+      const underFill = new THREE.PointLight(0xffb86c, 0.85 * baseScale, 2.4, 1.45);
+      const backSpark = new THREE.PointLight(0xffdfa8, 0.70 * baseScale, 2.4, 1.5);
+      grp.add(keyLight, rimLight, underFill, backSpark);
+      scene.add(grp);
 
-    const update = (pos, phase = 0) => {
-      const p = pos || new THREE.Vector3(0, 0.35, 0);
-      const ca = Math.cos(phase * 0.35), sa = Math.sin(phase * 0.35);
-      keyLight.position.set(p.x + 0.38 * ca - 0.18 * sa, p.y + 0.42, p.z + 0.38 * sa + 0.24 * ca);
-      rimLight.position.set(p.x - 0.42 * ca, p.y + 0.22, p.z - 0.36 * sa + 0.22);
-      underFill.position.set(p.x + 0.14, Math.max(0.05, p.y - 0.26), p.z + 0.34);
-    };
-    update(focusPos, 0);
+      const update = (pos, phase = 0, boost = 1.0) => {
+        const p = pos || new THREE.Vector3(0, 0.35, 0);
+        const ca = Math.cos(phase), sa = Math.sin(phase);
+        const c2 = Math.cos(phase * 0.65 + 1.1), s2 = Math.sin(phase * 0.65 + 1.1);
 
-    const dispose = () => {
-      if (grp.parent) grp.parent.remove(grp);
-    };
-    return { group: grp, keyLight, rimLight, underFill, update, dispose };
-  }
+        keyLight.position.set(p.x + 0.44 * ca - 0.16 * sa, p.y + 0.42 + 0.10 * s2, p.z + 0.44 * sa + 0.22 * ca);
+        rimLight.position.set(p.x - 0.46 * ca, p.y + 0.26 - 0.08 * c2, p.z - 0.40 * sa + 0.18);
+        underFill.position.set(p.x + 0.24 * c2, Math.max(0.04, p.y - 0.28), p.z + 0.36 * s2 + 0.18);
+        backSpark.position.set(p.x - 0.26 * sa, p.y + 0.34, p.z - 0.42 * ca);
 
+        const s = baseScale * boost;
+        keyLight.intensity = 1.35 * s;
+        rimLight.intensity = 1.15 * s;
+        underFill.intensity = 0.85 * s;
+        backSpark.intensity = 0.70 * s;
+      };
+      update(focusPos, 0, 1.0);
+
+      const dispose = () => {
+        if (grp.parent) grp.parent.remove(grp);
+      };
+      return { group: grp, keyLight, rimLight, underFill, backSpark, update, dispose };
+    }
   static evalSmartHeroCamera(THREE, heroPos, baseDir, strutDirs = [], dist = 0.29, theta = 0, opts = {}) {
     const ampX = opts.ampX !== undefined ? opts.ampX : 0.46;
     const ampY = opts.ampY !== undefined ? opts.ampY : 0.18;
@@ -601,6 +606,114 @@ class CinemaFX {
 
     return { shellMat, epoxyMat };
   }
+
+  static createAmberGlassMaterial(THREE, opts = {}) {
+      const MatCls = THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial;
+      const coreCol = new THREE.Color(opts.coreColor || '#e2983b');
+      const edgeCol = new THREE.Color(opts.edgeColor || '#a83c08');
+      const baseOpacity = opts.opacity !== undefined ? opts.opacity : 0.28;
+      const glow = opts.glow !== undefined ? opts.glow : 0.92;
+      const lightPhase = opts.lightPhase !== undefined ? opts.lightPhase : 0.0;
+      const clipPlanes = opts.clippingPlanes || [];
+
+      const mat = new MatCls({
+        color: coreCol.clone(),
+        emissive: edgeCol.clone(),
+        emissiveIntensity: 0.14 * glow,
+        roughness: 0.022,
+        metalness: 0.01,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.012,
+        ior: 1.56,
+        reflectivity: 1.0,
+        envMapIntensity: 2.35,
+        transparent: true,
+        opacity: baseOpacity,
+        depthWrite: false,
+        side: opts.isCutaway ? THREE.DoubleSide : THREE.FrontSide,
+        clippingPlanes: clipPlanes
+      });
+
+      const uniforms = {
+        uAmberCore: { value: coreCol.clone() },
+        uAmberEdge: { value: edgeCol.clone() },
+        uAmberAlpha: { value: baseOpacity },
+        uAmberGlow: { value: glow },
+        uLightPhase: { value: lightPhase }
+      };
+      mat.userData.amberUniforms = uniforms;
+      mat.customProgramCacheKey = () => 'nodeshells-honey-amber-glass-v1';
+
+      mat.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, uniforms);
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', `
+            #include <common>
+            uniform vec3 uAmberCore;
+            uniform vec3 uAmberEdge;
+            uniform float uAmberAlpha;
+            uniform float uAmberGlow;
+            uniform float uLightPhase;
+          `)
+          .replace('#include <dithering_fragment>', `
+            vec3 aV = normalize(vViewPosition);
+            vec3 aN = normalize(normal);
+            float ndv = abs(dot(aN, aV));
+            float fres = pow(1.0 - ndv, 2.05);
+            float thinCenter = pow(ndv, 1.35);
+
+            // Beer-Lambert honey-to-cognac amber optical depth
+            vec3 amberBody = mix(uAmberCore, uAmberEdge, pow(1.0 - ndv, 1.35));
+            vec3 causticGold = mix(uAmberCore, vec3(1.0, 0.90, 0.62), 0.58);
+
+            // Animated dual studio softbox ribbons + warm internal bounce glint
+            vec3 aR = reflect(-aV, aN);
+            float cp = cos(uLightPhase), sp = sin(uLightPhase);
+            vec3 keyL = normalize(vec3(0.46 * cp - 0.30 * sp, 0.78, 0.46 * sp + 0.42 * cp));
+            vec3 rimL = normalize(vec3(-0.68 * cp, 0.38 + 0.14 * sp, 0.62 * cp - 0.35 * sp));
+            vec3 bounceL = normalize(vec3(0.25 * sp, -0.72, 0.64));
+
+            float ribbon1 = smoothstep(0.84, 0.985, dot(aR, keyL));
+            float ribbon2 = smoothstep(0.78, 0.975, dot(aR, rimL));
+            float caustic = pow(max(0.0, dot(aR, bounceL)), 7.0) * 0.46;
+            float grazingSheen = pow(1.0 - ndv, 4.6) * 0.62;
+
+            vec3 glassLight = vec3(1.0, 0.97, 0.90) * ribbon1 * 0.95
+                            + vec3(0.88, 0.96, 1.0) * ribbon2 * 0.54
+                            + causticGold * (caustic + fres * 0.68 * uAmberGlow)
+                            + vec3(1.0, 0.95, 0.85) * grazingSheen;
+
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, amberBody * (0.82 + 0.35 * thinCenter), 0.55) + glassLight;
+            gl_FragColor.a = clamp(uAmberAlpha * (0.78 + 0.22 * (1.0 - thinCenter)) + fres * 0.64 + ribbon1 * 0.22, 0.14, 0.90);
+            #include <dithering_fragment>
+          `);
+      };
+      return mat;
+    }
+
+  static updateAmberGlassMaterial(mat, opts = {}) {
+      if (!mat || !mat.userData?.amberUniforms) return;
+      const u = mat.userData.amberUniforms;
+      if (opts.coreColor) {
+        mat.color.set(opts.coreColor);
+        u.uAmberCore.value.set(opts.coreColor);
+      }
+      if (opts.edgeColor) {
+        mat.emissive.set(opts.edgeColor);
+        u.uAmberEdge.value.set(opts.edgeColor);
+      }
+      if (opts.opacity !== undefined) {
+        mat.opacity = opts.opacity;
+        u.uAmberAlpha.value = opts.opacity;
+      }
+      if (opts.glow !== undefined) {
+        u.uAmberGlow.value = opts.glow;
+        mat.emissiveIntensity = 0.14 * opts.glow;
+      }
+      if (opts.lightPhase !== undefined) {
+        u.uLightPhase.value = opts.lightPhase;
+      }
+    }
 }
 
 globalThis.CinemaFX = CinemaFX;

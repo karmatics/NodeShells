@@ -1455,24 +1455,25 @@ class NodeShells {
   }
 
   destroy() {
-          if (this.morphStudio) { try { this.morphStudio.destroy(); } catch (e) {} this.morphStudio = null; }
-          if (this.demo) { try { this.demo.stop(); } catch (e) {} this.demo = null; }
-          if (this._renderTimer) { clearTimeout(this._renderTimer); this._renderTimer = null; }
-          if (this._camRaf) { cancelAnimationFrame(this._camRaf); this._camRaf = null; }
-          if (this._explodeRaf) { cancelAnimationFrame(this._explodeRaf); this._explodeRaf = null; }
-          if (this._breatheRaf) { cancelAnimationFrame(this._breatheRaf); this._breatheRaf = null; }
-          this._breatheActive = false;
-          for (const fn of this._cleanupFns.splice(0)) { try { fn(); } catch (e) {} }
-          if (this.controlsDialog) { try { this.controlsDialog.close(); } catch (e) {} this.controlsDialog = null; }
-          if (this.inspector) { try { this.inspector.close(); } catch (e) {} this.inspector = null; }
-          if (this.reader && this.reader.destroy) { try { this.reader.destroy(); } catch (e) {} this.reader = null; }
-          if (this._view3d && this._view3d.destroy) { try { this._view3d.destroy(); } catch (e) {} this._view3d = null; }
-          if (this._accuDraw && this._accuDraw.destroy) { try { this._accuDraw.destroy(); } catch (e) {} this._accuDraw = null; }
-          if (this.rootGroup && typeof TrussRenderer !== 'undefined') { TrussRenderer.disposeGroup(this.rootGroup); this.rootGroup = null; }
-          if (this.app && this.app.destroy) { try { this.app.destroy(); } catch (e) {} this.app = null; }
-          if (this.rootElement && this.rootElement.parentElement) this.rootElement.parentElement.removeChild(this.rootElement);
-          this.rootElement = null;
-        }
+    document.body.classList.remove('theme-dark');
+    if (this.morphStudio) { try { this.morphStudio.destroy(); } catch (e) {} this.morphStudio = null; }
+    if (this.demo) { try { this.demo.stop(); } catch (e) {} this.demo = null; }
+    if (this._renderTimer) { clearTimeout(this._renderTimer); this._renderTimer = null; }
+    if (this._camRaf) { cancelAnimationFrame(this._camRaf); this._camRaf = null; }
+    if (this._explodeRaf) { cancelAnimationFrame(this._explodeRaf); this._explodeRaf = null; }
+    if (this._breatheRaf) { cancelAnimationFrame(this._breatheRaf); this._breatheRaf = null; }
+    this._breatheActive = false;
+    for (const fn of this._cleanupFns.splice(0)) { try { fn(); } catch (e) {} }
+    if (this.controlsDialog) { try { this.controlsDialog.close(); } catch (e) {} this.controlsDialog = null; }
+    if (this.inspector) { try { this.inspector.close(); } catch (e) {} this.inspector = null; }
+    if (this.reader && this.reader.destroy) { try { this.reader.destroy(); } catch (e) {} this.reader = null; }
+    if (this._view3d && this._view3d.destroy) { try { this._view3d.destroy(); } catch (e) {} this._view3d = null; }
+    if (this._accuDraw && this._accuDraw.destroy) { try { this._accuDraw.destroy(); } catch (e) {} this._accuDraw = null; }
+    if (this.rootGroup && typeof TrussRenderer !== 'undefined') { TrussRenderer.disposeGroup(this.rootGroup); this.rootGroup = null; }
+    if (this.app && this.app.destroy) { try { this.app.destroy(); } catch (e) {} this.app = null; }
+    if (this.rootElement && this.rootElement.parentElement) this.rootElement.parentElement.removeChild(this.rootElement);
+    this.rootElement = null;
+  }
   async bakeUltraSmoothShells(targetRes = 140) {
           if (!this.model || !this.app || this._isBaking || typeof ShellGenerator === 'undefined') return null;
           this._isBaking = true;

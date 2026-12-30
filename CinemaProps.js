@@ -315,87 +315,86 @@ class CinemaProps {
   }
 
   static computeCutPlungeFrame(THREE, chunk, bladeRadius = 0.068, arborRadius = 0.011, cameraDir = null) {
-    const n = new THREE.Vector3(chunk.normal.x, chunk.normal.y, chunk.normal.z).normalize();
-    const off = chunk.offset;
+      const n = new THREE.Vector3(chunk.normal.x, chunk.normal.y, chunk.normal.z).normalize();
+      const off = chunk.offset;
 
-    const facePts = [];
-    for (const f of (chunk.poly || [])) {
-      for (const v of (f.verts || [])) {
-        const dist = v.x * n.x + v.y * n.y + v.z * n.z - off;
-        if (Math.abs(dist) < 0.0012) {
-          facePts.push(new THREE.Vector3(v.x, v.y, v.z));
+      const facePts = [];
+      for (const f of (chunk.poly || [])) {
+        for (const v of (f.verts || [])) {
+          const dist = v.x * n.x + v.y * n.y + v.z * n.z - off;
+          if (Math.abs(dist) < 0.0012) {
+            facePts.push(new THREE.Vector3(v.x, v.y, v.z));
+          }
         }
       }
-    }
 
-    const center = new THREE.Vector3();
-    if (facePts.length > 0) {
-      for (const p of facePts) center.add(p);
-      center.divideScalar(facePts.length);
-    } else {
-      center.set(chunk.centroid.x, chunk.centroid.y, chunk.centroid.z);
-    }
+      const center = new THREE.Vector3();
+      if (facePts.length > 0) {
+        for (const p of facePts) center.add(p);
+        center.divideScalar(facePts.length);
+      } else {
+        center.set(chunk.centroid.x, chunk.centroid.y, chunk.centroid.z);
+      }
 
-    const ref = Math.abs(n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
-    const t1 = new THREE.Vector3().crossVectors(ref, n).normalize();
-    const t2 = new THREE.Vector3().crossVectors(n, t1).normalize();
+      const ref = Math.abs(n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+      const t1 = new THREE.Vector3().crossVectors(ref, n).normalize();
+      const t2 = new THREE.Vector3().crossVectors(n, t1).normalize();
 
-    const camVec = cameraDir ? cameraDir.clone().normalize() : new THREE.Vector3(0.3, 0.15, 0.94).normalize();
-    let bestDir = t1.clone();
-    let bestHalfSpan = 0.015;
-    let bestScore = -Infinity;
+      const camVec = cameraDir ? cameraDir.clone().normalize() : new THREE.Vector3(0.3, 0.15, 0.94).normalize();
+      let bestDir = t1.clone();
+      let bestHalfSpan = 0.015;
+      let bestScore = -Infinity;
 
-    for (let a = 0; a < 24; a++) {
-      const ang = (a / 24) * Math.PI * 2;
-      const cand = t1.clone().multiplyScalar(Math.cos(ang)).addScaledVector(t2, Math.sin(ang)).normalize();
-      let minP = Infinity, maxP = -Infinity;
+      for (let a = 0; a < 24; a++) {
+        const ang = (a / 24) * Math.PI * 2;
+        const cand = t1.clone().multiplyScalar(Math.cos(ang)).addScaledVector(t2, Math.sin(ang)).normalize();
+        let minP = Infinity, maxP = -Infinity;
+        for (const p of facePts) {
+          const pr = p.clone().sub(center).dot(cand);
+          if (pr < minP) minP = pr;
+          if (pr > maxP) maxP = pr;
+        }
+        const halfSpan = facePts.length >= 2 ? (maxP - minP) * 0.5 : 0.015;
+        const camAlign = Math.abs(cand.dot(camVec));
+        const lateralScore = 1.0 - camAlign;
+        // Strongly prefer approaching from ABOVE (like a real miter/chop saw) so blade lifts UP while off-cut drops DOWN!
+        const upBonus = cand.y * 3.4;
+        const thinBonus = Math.max(0, 0.045 - halfSpan) * 20.0;
+        const score = upBonus + lateralScore * 1.9 + thinBonus;
+        if (score > bestScore) {
+          bestScore = score;
+          bestDir = cand;
+          bestHalfSpan = halfSpan;
+        }
+      }
+
+      if (!isFinite(bestHalfSpan)) bestHalfSpan = 0.015;
+      const sweepTan = new THREE.Vector3().crossVectors(n, bestDir).normalize();
+      let minT = Infinity, maxT = -Infinity;
       for (const p of facePts) {
-        const pr = p.clone().sub(center).dot(cand);
-        if (pr < minP) minP = pr;
-        if (pr > maxP) maxP = pr;
+        const pt = p.clone().sub(center).dot(sweepTan);
+        if (pt < minT) minT = pt;
+        if (pt > maxT) maxT = pt;
       }
-      const halfSpan = facePts.length >= 2 ? (maxP - minP) * 0.5 : 0.015;
-      const camAlign = Math.abs(cand.dot(camVec));
-      const lateralScore = 1.0 - camAlign;
-      const upBonus = Math.max(-0.2, cand.y) * 0.45;
-      const thinBonus = Math.max(0, 0.045 - halfSpan) * 26.0;
-      const score = lateralScore * 2.4 + thinBonus + upBonus;
-      if (score > bestScore) {
-        bestScore = score;
-        bestDir = cand;
-        bestHalfSpan = halfSpan;
-      }
+      const halfCross = facePts.length >= 2 ? (maxT - minT) * 0.5 : 0.015;
+
+      const minSafeArborDist = bestHalfSpan + arborRadius + 0.006;
+      const fullThroughNeeded = bladeRadius - bestHalfSpan - 0.004;
+      const cutCenterDist = Math.max(minSafeArborDist, Math.min(minSafeArborDist + 0.004, fullThroughNeeded));
+      const waitDist = bestHalfSpan + bladeRadius + 0.034;
+
+      return {
+        faceCenter: center,
+        normal: n,
+        plungeDir: bestDir,
+        sweepTan,
+        halfThin: bestHalfSpan,
+        halfCross,
+        cutCenterDist,
+        waitDist,
+        facePts
+      };
     }
-
-    if (!isFinite(bestHalfSpan)) bestHalfSpan = 0.015;
-    // Cross-sweep tangent inside cut plane perpendicular to plungeDir so blade sweeps cleanly across wide cuts!
-    const sweepTan = new THREE.Vector3().crossVectors(n, bestDir).normalize();
-    let minT = Infinity, maxT = -Infinity;
-    for (const p of facePts) {
-      const pt = p.clone().sub(center).dot(sweepTan);
-      if (pt < minT) minT = pt;
-      if (pt > maxT) maxT = pt;
-    }
-    const halfCross = facePts.length >= 2 ? (maxT - minT) * 0.5 : 0.015;
-
-    // Keep arbor strictly outside the near wood edge (`bestHalfSpan + arborRadius + 0.006`), while blade rim cuts ALL the way past the far edge!
-    const minSafeArborDist = bestHalfSpan + arborRadius + 0.006;
-    const fullThroughNeeded = bladeRadius - bestHalfSpan - 0.004;
-    const cutCenterDist = Math.max(minSafeArborDist, Math.min(minSafeArborDist + 0.004, fullThroughNeeded));
-    const waitDist = bestHalfSpan + bladeRadius + 0.032;
-
-    return {
-      faceCenter: center,
-      normal: n,
-      plungeDir: bestDir,
-      sweepTan,
-      halfThin: bestHalfSpan,
-      halfCross,
-      cutCenterDist,
-      waitDist,
-      facePts
-    };
-  }
   static computeSafeSawCamera(THREE, focusPos, strutOutDir, chunks = [], preferredDir = null) {
       const sDir = strutOutDir.clone().normalize();
       const pref = (preferredDir ? preferredDir.clone() : new THREE.Vector3(0.35, 0.16, 0.92)).normalize();
@@ -708,6 +707,307 @@ class CinemaProps {
     const quat = prevExit.quat.clone().slerp(nextEntry.quat, trU);
     return { pos, quat };
   }
+
+  static createStoryArchContext(THREE, opts = {}) {
+      const archModel = typeof ArchGenerator !== 'undefined'
+        ? ArchGenerator.generateCatenaryArch({
+            seed: opts.seed !== undefined ? opts.seed : 42071,
+            bays: opts.bays !== undefined ? opts.bays : 4,
+            span: opts.span !== undefined ? opts.span : 1.28,
+            height: opts.height !== undefined ? opts.height : 0.68,
+            depth: opts.depth !== undefined ? opts.depth : 0.38,
+            ribHeight: opts.ribHeight !== undefined ? opts.ribHeight : 0.21,
+            taper: opts.taper !== undefined ? opts.taper : 0.34,
+            k: opts.k !== undefined ? opts.k : 1.5
+          })
+        : TrussModel.generateTetrahedralTruss({ seed: 42071, nodeCount: 6 });
+      archModel.computeGeometry();
+
+      // Estimate floor ground offset so arch sits cleanly on y = 0
+      let minY = Infinity, maxY = -Infinity;
+      let minX = Infinity, maxX = -Infinity;
+      let minZ = Infinity, maxZ = -Infinity;
+      for (const n of archModel.nodes) {
+        if (n.x < minX) minX = n.x; if (n.x > maxX) maxX = n.x;
+        if (n.y < minY) minY = n.y; if (n.y > maxY) maxY = n.y;
+        if (n.z < minZ) minZ = n.z; if (n.z > maxZ) maxZ = n.z;
+      }
+      const liftY = Math.max(0, -minY + 0.022);
+      const archCenter = new THREE.Vector3(
+        (minX + maxX) * 0.5,
+        (minY + maxY) * 0.5 + liftY,
+        (minZ + maxZ) * 0.5
+      );
+      const archSize = new THREE.Vector3(
+        Math.max(0.4, maxX - minX),
+        Math.max(0.3, maxY - minY),
+        Math.max(0.25, maxZ - minZ)
+      );
+
+      // Pick the front-facing inner-crown 5-way node (high up, front +Z side, unobstructed from under the arch!)
+      let heroIdx = 0;
+      let bestScore = -Infinity;
+      for (let i = 0; i < archModel.nodes.length; i++) {
+        const inc = archModel.nodeStruts[i] || [];
+        if (inc.length < 4) continue;
+        const n = archModel.nodes[i];
+        const wy = n.y + liftY;
+        const relH = (wy - (minY + liftY)) / Math.max(0.2, maxY - minY);
+        const centerBonus = 1.0 - Math.min(1.0, Math.abs(n.x - archCenter.x) / Math.max(0.25, archSize.x * 0.5));
+        const frontBonus = n.z > 0.02 ? 1.4 : (n.z < -0.02 ? -0.4 : 0.4);
+        const valBonus = inc.length === 5 ? 1.5 : (inc.length === 6 ? 1.1 : 0.7);
+        const score = relH * 2.2 + centerBonus * 1.8 + frontBonus + valBonus;
+        if (score > bestScore) { bestScore = score; heroIdx = i; }
+      }
+
+      const hn = archModel.nodes[heroIdx] || archModel.nodes[0];
+      const heroPos = new THREE.Vector3(hn.x, hn.y + liftY, hn.z);
+
+      // Find a clean, strut-free front/slightly-below hero view direction for that exact node
+      const inc = archModel.nodeStruts[heroIdx] || [];
+      const strutDirs = inc.map(e => new THREE.Vector3(e.outDir.x, e.outDir.y, e.outDir.z).normalize());
+      let heroViewDir = new THREE.Vector3(0.24, -0.14, 0.96).normalize();
+      let bestDirScore = -Infinity;
+      for (const yVal of [-0.22, -0.12, -0.02, 0.10]) {
+        const hr = Math.sqrt(Math.max(0.01, 1 - yVal * yVal));
+        for (let ai = 0; ai < 24; ai++) {
+          const az = -1.1 + (ai / 23) * 2.2; // front hemisphere (+Z)
+          const cand = new THREE.Vector3(Math.sin(az) * hr, yVal, Math.cos(az) * hr).normalize();
+          let minAng = Infinity;
+          for (const d of strutDirs) {
+            minAng = Math.min(minAng, Math.acos(Math.max(-1, Math.min(1, cand.dot(d)))));
+          }
+          if (minAng < 0.42) continue;
+          const score = minAng * 2.2 + cand.z * 1.4 - Math.abs(yVal + 0.08) * 1.2;
+          if (score > bestDirScore) { bestDirScore = score; heroViewDir = cand; }
+        }
+      }
+
+      const heroCamDist = 0.295;
+      const heroCamPos = heroPos.clone().addScaledVector(heroViewDir, heroCamDist);
+      if (heroCamPos.y < 0.08) heroCamPos.y = 0.08;
+
+      return {
+        archModel,
+        liftY,
+        archCenter,
+        archSize,
+        heroIdx,
+        heroPos,
+        heroViewDir,
+        heroCamDist,
+        heroCamPos,
+        heroCamTgt: heroPos.clone(),
+        strutDirs
+      };
+    }
+
+  static evalOffcutDropPose(THREE, ch, dtDrop) {
+      const t = Math.max(0, dtDrop);
+
+      // Pure horizontal separation away from the cut face (strictly y = 0 so it NEVER kicks upward!)
+      const horizOut = new THREE.Vector3(ch.cutNormal.x, 0, ch.cutNormal.z);
+      if (horizOut.lengthSq() < 0.02) {
+        // Nearly horizontal cut face: nudge gently outward perpendicular to the saw plunge
+        const p = ch.plungeDir || ch.sweepDir || new THREE.Vector3(1, 0, 0);
+        horizOut.set(-p.x, 0, -p.z);
+      }
+      if (horizOut.lengthSq() < 0.01) horizOut.set(1, 0, 0);
+      horizOut.normalize();
+
+      // Small smooth horizontal drift (max ~3.2 cm) + clean downward ballistic fall under gravity
+      const horizDisp = 0.032 * (1.0 - Math.exp(-t * 2.6)) + 0.014 * t;
+      const vertDisp = -0.024 * t - 0.5 * 0.78 * t * t;
+
+      const pos = ch.basePos.clone()
+        .addScaledVector(horizOut, horizDisp)
+        .add(new THREE.Vector3(0, vertDisp, 0));
+
+      // Natural gentle forward tumble around horizontal axis perpendicular to horizOut
+      const tumbleAxis = new THREE.Vector3(horizOut.z, 0, -horizOut.x).normalize();
+      const qSpin = new THREE.Quaternion().setFromAxisAngle(tumbleAxis, t * 2.1);
+      const quat = ch.baseQuat.clone().premultiply(qSpin);
+
+      return { pos, quat, visible: t < 1.55 };
+    }
+
+  static createSolidSectionPlaneRig(THREE, opts = {}) {
+      const planeSize = opts.planeSize || 0.25;
+      const texRes = opts.texRes || 224;
+      const wallThickness = opts.wallThickness || 0.0018;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = texRes;
+      canvas.height = texRes;
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.createImageData(texRes, texRes);
+
+      const capTex = new THREE.CanvasTexture(canvas);
+      capTex.minFilter = THREE.LinearFilter;
+      capTex.magFilter = THREE.LinearFilter;
+      capTex.generateMipmaps = false;
+
+      const group = new THREE.Group();
+      group.name = 'SolidSectionPlaneRig';
+
+      // 1. Opaque solid cross-section cap mesh (draws ONLY the solid shell wall + solid epoxy resin;
+      //    wood regions stay alpha=0 so the exact StrutCutter-clipped 3D walnut caps shine right through!)
+      const capGeo = new THREE.PlaneGeometry(planeSize, planeSize);
+      const capMat = new THREE.MeshBasicMaterial({
+        map: capTex,
+        transparent: true,
+        alphaTest: 0.45,
+        depthWrite: true,
+        side: THREE.DoubleSide
+      });
+      const capMesh = new THREE.Mesh(capGeo, capMat);
+      capMesh.renderOrder = 11;
+      group.add(capMesh);
+
+      // 2. Sleek translucent oblique glass slicer sheet (visibly travels through space around the joint!)
+      const sheetGeo = new THREE.PlaneGeometry(planeSize * 1.12, planeSize * 1.12);
+      const sheetMat = new THREE.MeshPhysicalMaterial({
+        color: 0x7dd3fc,
+        emissive: 0x0ea5e9,
+        emissiveIntensity: 0.14,
+        roughness: 0.06,
+        metalness: 0.05,
+        clearcoat: 1.0,
+        transparent: true,
+        opacity: 0.13,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const sheetMesh = new THREE.Mesh(sheetGeo, sheetMat);
+      sheetMesh.position.z = 0.0004;
+      sheetMesh.renderOrder = 14;
+      group.add(sheetMesh);
+
+      // Crisp glowing border frame around the translucent slicer plane
+      const halfF = planeSize * 0.56;
+      const borderPts = [
+        new THREE.Vector3(-halfF, -halfF, 0.0005),
+        new THREE.Vector3( halfF, -halfF, 0.0005),
+        new THREE.Vector3( halfF,  halfF, 0.0005),
+        new THREE.Vector3(-halfF,  halfF, 0.0005),
+        new THREE.Vector3(-halfF, -halfF, 0.0005)
+      ];
+      const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPts);
+      const borderMat = new THREE.LineBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.72
+      });
+      const borderLine = new THREE.Line(borderGeo, borderMat);
+      borderLine.renderOrder = 15;
+      group.add(borderLine);
+
+      const pointInsidePoly = (x, y, z, faces) => {
+        for (let i = 0; i < faces.length; i++) {
+          const f = faces[i];
+          const v0 = f.verts[0];
+          const n = f.normal;
+          if ((x - v0.x) * n.x + (y - v0.y) * n.y + (z - v0.z) * n.z > 0.00025) return false;
+        }
+        return true;
+      };
+
+      const update = (sliceCenterModel, planeNormal, evalOuterFn, woodPolys, liftY = 0, shellHex = '#d91636', epoxyHex = '#d9821e') => {
+        const n = planeNormal.clone().normalize();
+        const ref = Math.abs(n.y) < 0.88 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+        const uAx = new THREE.Vector3().crossVectors(ref, n).normalize();
+        const vAx = new THREE.Vector3().crossVectors(n, uAx).normalize();
+
+        // Orient & position the plane rig in WORLD space (matching storyLiftY)
+        const basis = new THREE.Matrix4().makeBasis(uAx, vAx, n);
+        group.quaternion.setFromRotationMatrix(basis);
+        group.position.set(sliceCenterModel.x, sliceCenterModel.y + liftY, sliceCenterModel.z);
+        // Slight tiny inset behind clip plane so clipped 3D wood end-caps win depth cleanly without Z-fighting
+        capMesh.position.z = -0.00018;
+
+        const sCol = new THREE.Color(shellHex);
+        const eCol = new THREE.Color(epoxyHex);
+        const sr = Math.round(sCol.r * 255), sg = Math.round(sCol.g * 255), sb = Math.round(sCol.b * 255);
+        const er = Math.round(eCol.r * 255), eg = Math.round(eCol.g * 255), eb = Math.round(eCol.b * 255);
+
+        const data = imgData.data;
+        const half = planeSize * 0.5;
+        const step = planeSize / texRes;
+        const ux = uAx.x, uy = uAx.y, uz = uAx.z;
+        const vx = vAx.x, vy = vAx.y, vz = vAx.z;
+        const cx = sliceCenterModel.x, cy = sliceCenterModel.y, cz = sliceCenterModel.z;
+        const rBoundSq = (half * 0.96) * (half * 0.96);
+
+        // Evaluate exact SDF + wood containment on every pixel of the oblique plane!
+        for (let py = 0; py < texRes; py++) {
+          // Canvas Y=0 is top (+vAx in Three.js PlaneGeometry UV!)
+          const ly = half - (py + 0.5) * step;
+          const rowOff = py * texRes * 4;
+          for (let px = 0; px < texRes; px++) {
+            const lx = -half + (px + 0.5) * step;
+            const idx = rowOff + px * 4;
+
+            if (lx * lx + ly * ly > rBoundSq) {
+              data[idx + 3] = 0;
+              continue;
+            }
+
+            const wx = cx + ux * lx + vx * ly;
+            const wy = cy + uy * lx + vy * ly;
+            const wz = cz + uz * lx + vz * ly;
+
+            const dOut = evalOuterFn(wx, wy, wz);
+            if (dOut > 0.00035) {
+              data[idx + 3] = 0;
+              continue;
+            }
+
+            // Check if point lies inside any clipped wood strut (leave transparent so real 3D walnut cap shows!)
+            let inWood = false;
+            if (woodPolys && woodPolys.length) {
+              for (let wi = 0; wi < woodPolys.length; wi++) {
+                if (pointInsidePoly(wx, wy, wz, woodPolys[wi])) { inWood = true; break; }
+              }
+            }
+            if (inWood) {
+              data[idx + 3] = 0;
+              continue;
+            }
+
+            // Subtle diagonal CAD hatch / depth modulation so the solid cut surface reads crisply!
+            const hatch = 0.93 + 0.07 * Math.sin((px + py) * 0.72);
+            if (dOut >= -wallThickness) {
+              // Solid thin 3D-printed shell wall cross-section (crisp bright ruby ring + bright outer edge!)
+              const edgeGlow = dOut > -0.00045 ? 1.18 : 1.0;
+              data[idx]     = Math.min(255, Math.round(sr * hatch * edgeGlow + 24));
+              data[idx + 1] = Math.min(255, Math.round(sg * hatch * edgeGlow + 10));
+              data[idx + 2] = Math.min(255, Math.round(sb * hatch * edgeGlow + 14));
+              data[idx + 3] = 255;
+            } else {
+              // Solid injected golden-amber epoxy resin cross-section (rich warm translucent-style sheen!)
+              const depthShade = 0.86 + 0.22 * Math.min(1, (-dOut - wallThickness) / 0.012);
+              const speckle = 0.95 + 0.05 * Math.sin(px * 1.9 + py * 2.3);
+              data[idx]     = Math.min(255, Math.round(er * depthShade * speckle));
+              data[idx + 1] = Math.min(255, Math.round(eg * depthShade * speckle));
+              data[idx + 2] = Math.min(255, Math.round(eb * depthShade * speckle));
+              data[idx + 3] = 255;
+            }
+          }
+        }
+
+        ctx.putImageData(imgData, 0, 0);
+        capTex.needsUpdate = true;
+      };
+
+      const dispose = () => {
+        if (group.parent) group.parent.remove(group);
+        capGeo.dispose(); capMat.dispose(); capTex.dispose();
+        sheetGeo.dispose(); sheetMat.dispose();
+        borderGeo.dispose(); borderMat.dispose();
+      };
+
+      return { group, capMesh, sheetMesh, borderLine, update, dispose };
+    }
 }
 
 globalThis.CinemaProps = CinemaProps;

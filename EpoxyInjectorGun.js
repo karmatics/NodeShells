@@ -245,56 +245,70 @@ class EpoxyInjectorGun {
     return { group: root, setInjectProgress, dispose };
   }
 
-  /**
-   * Builds a clean removable Demo-Only injection port collar mounted on the shell exterior.
-   * Never shown in the normal NodeShells view — appears strictly during Demo Mode.
-   */
   static buildDemoPort(THREE, portPos, portDir, opts = {}) {
-    const MatPhys = THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial;
-    const grp = new THREE.Group();
-    grp.name = 'DemoInjectionPort';
+      const MatPhys = THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial;
+      const grp = new THREE.Group();
+      grp.name = 'DemoInjectionPort';
 
-    const collarMat = new MatPhys({
-      color: 0x00d8e6, emissive: 0x0891b2, emissiveIntensity: 0.45,
-      roughness: 0.22, metalness: 0.25, clearcoat: 0.9
-    });
-    const ringMat = new MatPhys({
-      color: 0xfbbf24, emissive: 0xb45309, emissiveIntensity: 0.5,
-      roughness: 0.18, metalness: 0.45
-    });
-
-    const cylZ = (rTop, rBot, len) => {
-      const g = new THREE.CylinderGeometry(rTop, rBot, len, 24);
-      g.rotateX(Math.PI / 2);
-      return g;
-    };
-
-    const baseFlange = new THREE.Mesh(cylZ(0.0085, 0.0115, 0.006), collarMat);
-    baseFlange.position.set(0, 0, 0.002);
-    const stem = new THREE.Mesh(cylZ(0.0064, 0.0074, 0.010), collarMat);
-    stem.position.set(0, 0, 0.009);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0064, 0.0014, 12, 24), ringMat);
-    rim.position.set(0, 0, 0.014);
-    grp.add(baseFlange, stem, rim);
-
-    const p = new THREE.Vector3(portPos.x, portPos.y, portPos.z);
-    const d = new THREE.Vector3(portDir.x, portDir.y, portDir.z).normalize();
-    grp.position.copy(p);
-    grp.lookAt(p.clone().add(d));
-
-    const tipWorld = p.clone().addScaledVector(d, 0.0145);
-
-    const dispose = () => {
-      if (grp.parent) grp.parent.remove(grp);
-      grp.traverse((o) => {
-        if (o.geometry) o.geometry.dispose();
-        if (o.material) o.material.dispose();
+      const subtle = opts.subtle !== false;
+      const collarMat = new MatPhys({
+        color: subtle ? 0xdff6ff : 0x00d8e6,
+        emissive: subtle ? 0x000000 : 0x0891b2,
+        emissiveIntensity: subtle ? 0.0 : 0.45,
+        roughness: 0.10,
+        metalness: subtle ? 0.05 : 0.25,
+        clearcoat: 1.0,
+        transparent: true,
+        opacity: subtle ? 0.52 : 0.95,
+        depthWrite: !subtle
       });
-    };
+      const ringMat = new MatPhys({
+        color: subtle ? 0x94a3b8 : 0xfbbf24,
+        emissive: subtle ? 0x000000 : 0xb45309,
+        emissiveIntensity: subtle ? 0.0 : 0.5,
+        roughness: 0.24,
+        metalness: 0.45,
+        transparent: true,
+        opacity: subtle ? 0.58 : 0.95,
+        depthWrite: !subtle
+      });
 
-    return { group: grp, tipWorld, outwardDir: d, dispose };
-  }
+      const cylZ = (rTop, rBot, len) => {
+        const g = new THREE.CylinderGeometry(rTop, rBot, len, 24);
+        g.rotateX(Math.PI / 2);
+        return g;
+      };
 
+      const baseFlange = new THREE.Mesh(cylZ(0.0052, 0.0072, 0.0028), collarMat);
+      baseFlange.position.set(0, 0, 0.0012);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0046, 0.0009, 10, 22), ringMat);
+      rim.position.set(0, 0, 0.0028);
+      grp.add(baseFlange, rim);
+
+      const p = new THREE.Vector3(portPos.x, portPos.y, portPos.z);
+      const d = new THREE.Vector3(portDir.x, portDir.y, portDir.z).normalize();
+      grp.position.copy(p);
+      grp.lookAt(p.clone().add(d));
+
+      const tipWorld = p.clone().addScaledVector(d, 0.0032);
+
+      const setOpacity = (alpha) => {
+        const a = Math.max(0, Math.min(1, alpha));
+        collarMat.opacity = (subtle ? 0.52 : 0.95) * a;
+        ringMat.opacity = (subtle ? 0.58 : 0.95) * a;
+        grp.visible = a > 0.02;
+      };
+
+      const dispose = () => {
+        if (grp.parent) grp.parent.remove(grp);
+        grp.traverse((o) => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) o.material.dispose();
+        });
+      };
+
+      return { group: grp, tipWorld, outwardDir: d, setOpacity, dispose };
+    }
   static getAssetSpec() {
     return { id: 'epoxy-injector-gun', name: '2K Epoxy Injector Gun', category: 'tools', attachment: 'free', seatable: false, defaultScale: 1.0 };
   }

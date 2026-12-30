@@ -1,5 +1,28 @@
-<!-- LLM-CONTEXT: NodeShells Chapter 4 (Future Roadmap: Gravity-Sag Pre-Camber, Project 1 Saw/Feeder Machine & Bespoke AI Robotics).
-     Includes SVG schematic of Gravity Pre-Camber & Project 1 Automated Saw/Kerf/Drill/Feeder Machine. -->
+<!-- LLM-CONTEXT: NodeShells Chapter 4 (Future Roadmap, Current Status & Next-Thread Handoff).
+     This page serves both human readers AND incoming LLM threads with an exact snapshot of:
+     1) What NodeShells is trying to accomplish
+     2) Verified working state across CAD kernel, Living Docs, and Video Maker
+     3) Prioritized next-thread engineering & visual goals. -->
+
+<div data-block="p_status_handoff">
+  <!-- LLM-BLOCK: Current Project Status & Next-Thread Handoff -->
+  <div style="background:var(--dr-surface-2); border:1.5px solid var(--dr-accent-border); border-radius:12px; padding:14px 16px; margin:8px 0;">
+    <div style="font-family:var(--dr-font-sans); font-size:0.78rem; font-weight:800; letter-spacing:0.1em; text-transform:uppercase; color:var(--dr-accent); margin-bottom:8px;">
+      Verified Project Status &amp; Next-Thread Handoff
+    </div>
+    <p class="dr-block-p" style="margin-bottom:10px;">
+      <strong>What We Are Building:</strong> A hybrid human-geometry + LLM-code CAD and fabrication system for turning straight or grooved dimensional lumber, thin 90%-air snap-together 3D-printed Form-Shells, and injected epoxy/sawdust, plaster, or concrete into arbitrary 3D structures and self-bootstrapping machines—paired with studio-quality movie rendering and living documentation.
+    </p>
+    <ul class="dr-content-list dr-list-unordered" style="margin-bottom:10px;">
+      <li class="dr-content-list-item"><strong>CAD &amp; Fabrication Kernel (Verified):</strong> <code>TrussModel.js</code>, <code>ArchGenerator.js</code>, <code>SculptureGenerator.js</code>, <code>StrutCutter.js</code>, <code>ShellGenerator.js</code> (zero wood poke-through via <code>hubVerifyPts</code>, pairwise <code>_smin</code> fillets, manifold binary <code>.stl</code> export), and <code>CutTemplateSheet.js</code> (1:1 mm wrap-around SVG saw sheets).</li>
+      <li class="dr-content-list-item"><strong>5-Chapter Living Docs (Verified):</strong> HTML-template hydrated chapters (<code>overview</code>, <code>geometry</code>, <code>materials</code>, <code>cinema</code>, <code>future</code>) with SVG diagrams, joint-centered embedded 3D labs, the <strong>Open Clamshell Halves</strong> Photobooth (<code>📸 Clean Studio PNG</code> with/without sticks), and <strong><code>⛶ Expand</code></strong> pop-out modal dialogs.</li>
+      <li class="dr-content-list-item"><strong>🎥 Video Maker &amp; 🎬 Live Demo (Verified):</strong> 6-chapter movie (<code>ch0</code> Catenary Arch Dowel &amp; 44mm Ball full <code>hubMorph</code> &rarr; <code>ch1</code> dynamic angle/sleeve/thickness morph + stationary Mitered Cuts &amp; Finger-Joints inside 50% Smoky Glass &amp; Blue/Yellow Glow &rarr; <code>ch2</code> front-facing 68mm cylindrical-arc Saw Sweep &rarr; <code>ch4</code> 2-step Halves-then-Wood + 2K Epoxy Fill &rarr; <code>ch5</code> X-Ray Cutaway &rarr; <code>ch6</code> Arch-to-Tree Finale).</li>
+    </ul>
+    <p class="dr-block-p" style="margin-bottom:0;">
+      <strong>Open Next-Thread Targets:</strong> (1) Internal standoff ribs, epoxy flow channels, bleed vents &amp; 2-piece clamshell parting lines in <code>ShellGenerator.js</code>; (2) GPU path-traced clear/smoky glass epoxy (<code>three-gpu-pathtracer</code>) toggle in <code>MorphCaptureStudio.js</code>; (3) Gravity-sag pre-cambering &amp; Project 1 Automated Saw/Drill/Feeder machine framed with NodeShells + <code>AccuDrawKit</code>; (4) Deduplicating shared cinema staging between <code>DemoDirector.js</code> and <code>MorphCaptureStudio.js</code>.
+    </p>
+  </div>
+</div>
 
 <div data-block="p_gravity_sag">
   <!-- LLM-BLOCK: Gravity-Compensated Pre-Cambering ("Designing for Sag") -->
@@ -18,33 +41,25 @@
       Gravity Pre-Cambering &amp; Project 1 Self-Bootstrapping Saw/Drill Machine
     </div>
     <svg viewBox="0 0 760 235" width="100%" style="display:block; height:auto; max-height:235px; border-radius:8px; background:var(--dr-code-bg);">
-      <!-- Left: Gravity Sag Compensation -->
       <text x="155" y="24" text-anchor="middle" fill="#c4a4fa" font-family="sans-serif" font-size="12" font-weight="800">Designing for Gravity Sag</text>
       <path d="M 35,175 Q 155,35 275,175" fill="none" stroke="#c084fc" stroke-width="2.5" stroke-dasharray="6 4"/>
       <path d="M 35,175 Q 155,68 275,175" fill="none" stroke="#34d399" stroke-width="3.5"/>
-      <line x1="155" y1="74" x2="155" y2="112" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrow)"/>
+      <line x1="155" y1="74" x2="155" y2="112" stroke="#fbbf24" stroke-width="2"/>
       <text x="155" y="54" text-anchor="middle" fill="#d8b4fe" font-family="sans-serif" font-size="10.5">Weightless Pre-Cambered Build</text>
       <text x="155" y="142" text-anchor="middle" fill="#6ee7b7" font-family="sans-serif" font-size="11" font-weight="700">Settles to Target Shape</text>
       <text x="155" y="198" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="10.5">Loosely snapped shells settle before cure</text>
 
-      <!-- Divider -->
       <line x1="312" y1="18" x2="312" y2="215" stroke="rgba(255,255,255,0.14)" stroke-dasharray="4 4"/>
 
-      <!-- Right: Project 1 Saw + Drill + Feeder -->
       <text x="536" y="24" text-anchor="middle" fill="#7dd3fc" font-family="sans-serif" font-size="12" font-weight="800">Project 1: Automated Saw, Kerf &amp; Drill Machine</text>
-      <!-- Stock feeder -->
       <rect x="336" y="92" width="110" height="32" rx="4" fill="#8b5228" stroke="#d9a76a" stroke-width="2"/>
       <text x="391" y="112" text-anchor="middle" fill="#fef3c7" font-family="sans-serif" font-size="11" font-weight="700">Lumber Feeder</text>
-      <!-- Saw & Kerf station -->
       <circle cx="512" cy="84" r="24" fill="rgba(239,68,68,0.22)" stroke="#f87171" stroke-width="2.5"/>
       <text x="512" y="88" text-anchor="middle" fill="#fecaca" font-family="sans-serif" font-size="10.5" font-weight="700">Miter+Kerf</text>
-      <!-- Drill head -->
       <rect x="568" y="54" width="64" height="32" rx="5" fill="rgba(56,189,248,0.18)" stroke="#38bdf8" stroke-width="2"/>
       <text x="600" y="74" text-anchor="middle" fill="#bae6fd" font-family="sans-serif" font-size="10.5" font-weight="700">Drill+ID</text>
-      <!-- Output labeled strut -->
       <rect x="470" y="138" width="180" height="24" rx="3" fill="#9c5e31" stroke="#fbbf24" stroke-width="2"/>
       <text x="560" y="154" text-anchor="middle" fill="#fef3c7" font-family="sans-serif" font-size="10.5" font-weight="700">Cut, Kerfed &amp; Drilled Strut #14</text>
-      <!-- Sawdust cyclone -->
       <polygon points="486,174 538,174 522,208 502,208" fill="rgba(245,158,11,0.25)" stroke="#f59e0b" stroke-width="2"/>
       <text x="625" y="196" text-anchor="middle" fill="#fde68a" font-family="sans-serif" font-size="10.5" font-weight="700">Dust &rarr; Epoxy Thickener</text>
     </svg>
@@ -76,9 +91,9 @@
 <div data-block="sidebar_roadmap_cleanup">
   <!-- LLM-BLOCK: Engineering & Refactoring Next Steps -->
   <ul class="dr-content-list dr-list-unordered">
-    <li class="dr-content-list-item"><strong>1. Decouple Cinema vs. CAD:</strong> Consolidate duplicated hero-picking, saw-plunge, and radial-fill helpers shared between <code>DemoDirector.js</code> and <code>MorphCaptureStudio.js</code> into <code>CinemaProps.js</code> / <code>CinemaFX.js</code>.</li>
-    <li class="dr-content-list-item"><strong>2. Internal Ribs &amp; Parting Lines:</strong> Add radial standoff fins, bleed vents, and 2-piece clamshell split seams directly to <code>ShellGenerator.js</code>.</li>
-    <li class="dr-content-list-item"><strong>3. Non-Convex Finger Ends &amp; Path Tracing:</strong> Add post-Voronoi finger-tooth slots and a <code>three-gpu-pathtracer</code> studio toggle for smoky glass-epoxy renders.</li>
-    <li class="dr-content-list-item"><strong>4. AccuDraw + Live Smoke Tests:</strong> Wire <code>AccuDrawKit</code> / <code>SmartLine</code> spatial sketching into <code>NodeShells</code> and automate <code>RUN: APP</code> manifold checks across all 5 geometry modes.</li>
+    <li class="dr-content-list-item"><strong>1. Internal Ribs &amp; Parting Lines:</strong> Add radial standoff fins, bleed vents, and 2-piece clamshell split seams directly to <code>ShellGenerator.js</code>.</li>
+    <li class="dr-content-list-item"><strong>2. Path-Traced Glass Epoxy:</strong> Add a <code>three-gpu-pathtracer</code> studio render option inside <code>MorphCaptureStudio.js</code> for refractive clear &amp; smoky glass epoxy renders.</li>
+    <li class="dr-content-list-item"><strong>3. AccuDraw + Gravity Camber:</strong> Wire <code>AccuDrawKit</code> / <code>SmartLine</code> spatial sketching and dead-load gravity pre-cambering into <code>NodeShells</code>.</li>
+    <li class="dr-content-list-item"><strong>4. Cinema Refactoring:</strong> Consolidate shared hero-picking and staging helpers between <code>DemoDirector.js</code> and <code>MorphCaptureStudio.js</code> into <code>CinemaProps.js</code> / <code>CinemaFX.js</code>.</li>
   </ul>
 </div>

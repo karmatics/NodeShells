@@ -336,6 +336,14 @@ class NodeShellsFutureDocs {
   static manifest() {
     return [
       {
+        section: 'status_and_handoff',
+        partLabel: 'Chapter 4 • Current State & Handoff',
+        title: 'Where We Are & Next-Thread Roadmap',
+        blocks: [
+          { id: 'p_status_handoff', type: 'p' }
+        ]
+      },
+      {
         section: 'gravity_and_machine',
         partLabel: 'Chapter 4 • Physical Systems',
         title: 'Gravity-Compensated Pre-Camber & Project 1 (Automated Saw/Feeder)',
@@ -344,12 +352,11 @@ class NodeShellsFutureDocs {
           { id: 'p_future_svg', type: 'p' },
           { id: 'p_project_one', type: 'p' },
           { id: 'p_bespoke_robots', type: 'p' },
-          { id: 'sidebar_roadmap_cleanup', type: 'sidebar', kicker: 'Next Passes', title: 'Codebase Cleanup & Feature Roadmap' }
+          { id: 'sidebar_roadmap_cleanup', type: 'sidebar', kicker: 'Next Passes', title: 'Engineering & Feature Roadmap' }
         ]
       }
     ];
   }
-
   static p_gravity_sag() {
     return [
       '**Designing for Sag:** Instead of shoring up large roofs during curing, simulate dead-load deflection and calibrated shell-rib compliance so the unloaded frame assembles slightly taller and settles under gravity into exact target geometry before the epoxy cures.'
@@ -380,6 +387,14 @@ class NodeShellsFutureDocs {
       '• **4.** Wire `AccuDrawKit` spatial sketching and automated `RUN: APP` manifold verification.'
     ];
   }
+
+  static p_status_handoff() {
+      return [
+        '**What We Are Building:** A hybrid human-geometry + LLM-code CAD and fabrication system for building arbitrary 3D structures and bespoke machines using straight/grooved dimensional lumber, thin 90%-air snap-together 3D-printed Form-Shells, and injected epoxy/sawdust, plaster, or concrete.',
+        '**Verified Working State:** Pure-math cutting & Surface Nets STL kernel (`TrussModel`, `StrutCutter`, `ShellGenerator`, `CutTemplateSheet`), 5-chapter Living Docs with SVG diagrams, embedded joint-centered 3D labs, Open Clamshell Photobooth, `⛶ Expand` modal dialogs, and unified 6-chapter continuous **`🎥 Cinema Movie Maker`** + synced **`🎬 Live Demo`** (`ch0` Catenary Arch sweeping under-arch flight + 78mm big spheres true SDF morph → `ch1` seamless Arch hero joint with 3D angle swings, 180° board rotation, thickness/roundness morph, clearish Honey-Amber Glass over live flat miter cuts, Smoky & Blue-Amber finger-joints → `ch2` zero-overlap board swap + rotating top-down 68mm saw with pure downward ballistic off-cuts → `ch4` photoreal clamshell & wood slide-in with zero centerlines + side-profile epoxy wrap camera + clean flush-port gun retract → `ch5` oblique traveling translucent glass cross-section plane with true solid 3-material caps for shell wall, golden epoxy & walnut wood grain → `ch6` continuous pull-back to full Arch, glide to Twisted Helical Tree with evenly spiraled clear Honey-Amber hubs, and close-up hover/linger on one high-res clear hub).',
+        '**Open Next-Thread Targets:** (1) Internal standoff ribs, epoxy flow channels, bleed vents & 2-piece clamshell parting lines in `ShellGenerator.js`; (2) `three-gpu-pathtracer` clear/smoky/amber glass render toggle in `MorphCaptureStudio.js`; (3) Gravity-sag pre-cambering & Project 1 Automated Saw/Drill/Feeder machine + `AccuDrawKit` sketching; (4) Deduplicating shared cinema staging between `DemoDirector.js` and `MorphCaptureStudio.js`.'
+      ];
+    }
 }
 
 globalThis.NodeShellsDocs = NodeShellsDocs;
