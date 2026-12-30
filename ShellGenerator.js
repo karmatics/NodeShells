@@ -46,11 +46,9 @@ class ShellGenerator {
     const isSphereMorph = spec.hubMode === 'sphere-morph';
     const tightHub = isWoodWrap || isShellFirst || isSphereMorph;
     let hubSphereR = (isWoodWrap || isShellFirst) ? 0 : spec.hubSphereR;
-    const kBack = Math.max(0.009, blendR * 0.95);
-
-    // Enable subtle rear-hugging back-dome plane even in shell-first/sphere-morph so back doesn't bulge!
-    const outerBackDist = (spec.backDir && spec.backPlaneDist !== null && !isWoodWrap)
-      ? (spec.backPlaneDist + Math.max(wall + 0.0025, rHub * 0.72) + kBack * 0.12)
+    const kBack = Math.max(0.012, blendR * 1.4);
+    const outerBackDist = (!tightHub && spec.backDir && spec.backPlaneDist !== null)
+      ? (spec.backPlaneDist + rHub + kBack * 0.25)
       : null;
 
     const rearWoodPts = [];
@@ -78,7 +76,7 @@ class ShellGenerator {
       const isSlender = heaviness < 0.25;
       const sizeScale = 0.50 + 0.50 * heaviness;
 
-      const minEpoxyHub = smoothContinuous ? 0.0012 : 0.0020;
+      const minEpoxyHub = smoothContinuous ? 0.0012 : 0.0022;
       const slEpoxyHub = Math.max(minEpoxyHub, epoxySpace * sizeScale);
       const slEpoxyTip = Math.max(0.0010, slEpoxyHub * (1 - Math.max(0, Math.min(0.72, hubFlare))));
       const slRHub = wall + slEpoxyHub;
@@ -104,17 +102,17 @@ class ShellGenerator {
 
             const radialR = Math.hypot(qx, qy, qz);
             if (isThisEndCut || lz <= 0.012) {
-              const reqR = radialR + wall + Math.max(0.0014, slEpoxyHub * 0.40);
+              const reqR = radialR + wall + Math.max(0.0016, slEpoxyHub * 0.45);
               if (reqR > maxHubCutSphereReqR) maxHubCutSphereReqR = reqR;
             }
 
             const vKey = `${Math.round(qx * 2000)}_${Math.round(qy * 2000)}_${Math.round(qz * 2000)}`;
             if (!seen.has(vKey)) {
               seen.add(vKey);
-              if (lz <= 0.007) {
-                rearWoodPts.push({ x: qx, y: qy, z: qz, pad: wall + Math.max(0.0016, slEpoxyHub * 0.50) });
+              if (lz <= 0.008) {
+                rearWoodPts.push({ x: qx, y: qy, z: qz, pad: wall + Math.max(0.0018, slEpoxyHub * 0.55) });
               }
-              if (lz <= 0.030) {
+              if (lz <= 0.048) {
                 hubVerifyPts.push({ x: qx, y: qy, z: qz, lz, sleeveIdx: idx, reqDepth: wall + 0.0012 });
               }
             }
@@ -126,8 +124,8 @@ class ShellGenerator {
             const qx = ux.x * (sx * hw) + uy.x * (sy * hh);
             const qy = ux.y * (sx * hw) + uy.y * (sy * hh);
             const qz = ux.z * (sx * hw) + uy.z * (sy * hh);
-            rearWoodPts.push({ x: qx, y: qy, z: qz, pad: wall + slEpoxyHub * 0.52 });
-            const reqR = Math.hypot(qx, qy, qz) + wall + Math.max(0.0014, slEpoxyHub * 0.42);
+            rearWoodPts.push({ x: qx, y: qy, z: qz, pad: wall + slEpoxyHub * 0.58 });
+            const reqR = Math.hypot(qx, qy, qz) + wall + Math.max(0.0016, slEpoxyHub * 0.45);
             if (reqR > maxHubCutSphereReqR) maxHubCutSphereReqR = reqR;
           }
         }
@@ -151,22 +149,22 @@ class ShellGenerator {
     if (opts.fixedHubSphereR && opts.fixedHubSphereR > 0) {
       hubSphereR = Math.max(opts.fixedHubSphereR, maxHubCutSphereReqR + 0.0005);
     } else if (hubSphereR > 0 && maxHubCutSphereReqR > hubSphereR) {
-      hubSphereR = Math.min(spec.hubSphereR + 0.018, maxHubCutSphereReqR + 0.0006);
+      hubSphereR = Math.min(spec.hubSphereR + 0.022, maxHubCutSphereReqR + 0.0008);
     }
 
     let coreCenter = { x: 0, y: 0, z: 0 };
-    let coreR = Math.max(0.011, spec.maxWideHalf * 0.72 + rHub * 0.46);
+    let coreR = Math.max(0.012, spec.maxWideHalf * 0.78 + rHub * 0.52);
 
     if (smoothContinuous && prelim.length > 0) {
-      const reqList = prelim.map(pl => Math.hypot(pl.hw, pl.hh) * 0.76 + pl.rHub * 0.56);
+      const reqList = prelim.map(pl => Math.hypot(pl.hw, pl.hh) * 0.84 + pl.rHub * 0.64);
       let lseMax = reqList[0];
       for (let i = 1; i < reqList.length; i++) if (reqList[i] > lseMax) lseMax = reqList[i];
       const smK = 0.0040;
       let lseSum = 0;
       for (let i = 0; i < reqList.length; i++) lseSum += Math.exp((reqList[i] - lseMax) / smK);
-      coreR = Math.max(0.012, lseMax + smK * Math.log(Math.max(1.0, lseSum / reqList.length)));
+      coreR = Math.max(0.013, lseMax + smK * Math.log(Math.max(1.0, lseSum / reqList.length)));
       if (spec.meanDir && spec.clusterLen > 0.16) {
-        const pull = Math.min(0.010, spec.maxDiag * 0.24 * Math.min(1, (spec.clusterLen - 0.16) / 0.50));
+        const pull = Math.min(0.009, spec.maxDiag * 0.20 * Math.min(1, (spec.clusterLen - 0.16) / 0.52));
         coreCenter = { x: spec.meanDir.x * pull, y: spec.meanDir.y * pull, z: spec.meanDir.z * pull };
       }
     } else if (rearWoodPts.length > 0) {
@@ -177,7 +175,7 @@ class ShellGenerator {
       cx /= rearWoodPts.length; cy /= rearWoodPts.length; cz /= rearWoodPts.length;
 
       if (spec.meanDir && spec.clusterLen > 0.16) {
-        const pull = Math.min(0.010, spec.maxDiag * 0.24 * Math.min(1, (spec.clusterLen - 0.16) / 0.50));
+        const pull = Math.min(0.009, spec.maxDiag * 0.20 * Math.min(1, (spec.clusterLen - 0.16) / 0.52));
         cx += spec.meanDir.x * pull;
         cy += spec.meanDir.y * pull;
         cz += spec.meanDir.z * pull;
@@ -197,7 +195,7 @@ class ShellGenerator {
         cz += (fp.z - cz) * pull;
       }
 
-      let reqR = 0.010;
+      let reqR = 0.011;
       for (let i = 0; i < rearWoodPts.length; i++) {
         const pt = rearWoodPts[i];
         const d = Math.hypot(pt.x - cx, pt.y - cy, pt.z - cz) + pt.pad;
@@ -205,10 +203,10 @@ class ShellGenerator {
       }
       const fullSphR = hubSphereR > 0 ? hubSphereR : ((spec.maxDiag || 0.025) + (spec.pad || 0.002) + rHub);
       coreCenter = { x: cx, y: cy, z: cz };
-      coreR = Math.min(fullSphR * 0.86, Math.max(0.012, reqR * 0.92));
+      coreR = Math.min(fullSphR * 0.90, Math.max(0.013, reqR));
     }
 
-    const sleeveScale = Math.max(0.32, Math.min(1.85, baseSleeveLen / 0.048));
+    const sleeveScale = Math.max(0.24, Math.min(2.4, baseSleeveLen / 0.048));
 
     const sleeves = prelim.map((pl) => {
       const cProj = coreCenter.x * pl.uOut.x + coreCenter.y * pl.uOut.y + coreCenter.z * pl.uOut.z;
@@ -223,7 +221,7 @@ class ShellGenerator {
       let desiredL = 0;
 
       if (smoothContinuous) {
-        const zCandidates = [zCoreExit * 0.94];
+        const zCandidates = [zCoreExit * 0.92];
         for (let oi = 0; oi < prelim.length; oi++) {
           if (oi === pl.idx) continue;
           const o = prelim[oi];
@@ -234,7 +232,7 @@ class ShellGenerator {
           const rMe = Math.hypot(pl.hw, pl.hh) + pl.rHub * 0.55;
           const rOt = Math.hypot(o.hw, o.hh) + o.rHub * 0.55;
           const posCos = Math.max(0, cosT);
-          const zPair = ((rOt + rMe * posCos) / sinT) * 0.72;
+          const zPair = ((rOt + rMe * posCos) / sinT) * 0.70;
           zCandidates.push(Math.min(0.068, zPair));
         }
         let zm = zCandidates[0];
@@ -242,8 +240,8 @@ class ShellGenerator {
         let zs = 0;
         for (let i = 0; i < zCandidates.length; i++) zs += Math.exp((zCandidates[i] - zm) / 0.006);
         const zEmerge = zm + 0.006 * Math.log(Math.max(1.0, zs));
-        const visibleCollar = (0.0115 + 0.0105 * pl.heaviness) * sleeveScale;
-        L = Math.min(pl.maxSafeL, Math.max(0.026, zEmerge + visibleCollar + pl.rArc));
+        const visibleCollar = (0.015 + 0.014 * pl.heaviness) * sleeveScale;
+        L = Math.min(pl.maxSafeL, Math.max(0.022, zEmerge * 0.85 + visibleCollar + pl.rArc));
       } else {
         let zNeighborExit = 0.008;
         const scanCap = Math.min(pl.maxSafeL - 0.012, zCoreExit + (0.022 + 0.010 * pl.heaviness));
@@ -298,7 +296,7 @@ class ShellGenerator {
       const hasUncutMouth = pl.maxCutZ === null || zArcStart >= (pl.maxCutZ - 0.0005);
 
       const coreBack = (isShellFirst || isSphereMorph)
-        ? 0.0015
+        ? 0.0022
         : (spec.hubMode === 'rounded-core' ? Math.max(0, Math.min(spec.woodMaxR * 0.85, Math.max(0, -pl.minWoodZ))) : 0);
 
       const cutItem = cutItemsById ? cutItemsById.get(pl.strut.id) : null;
@@ -337,8 +335,8 @@ class ShellGenerator {
       coreCenter,
       coreR,
       centerOffset: spec.centerOffset,
-      backDir: spec.backDir,
-      backPlaneDist: spec.backPlaneDist,
+      backDir: tightHub ? null : spec.backDir,
+      backPlaneDist: tightHub ? null : spec.backPlaneDist,
       outerBackDist,
       kBack,
       maxDiag: spec.maxDiag,
@@ -348,28 +346,36 @@ class ShellGenerator {
     };
 
     if (!smoothContinuous && (isShellFirst || isSphereMorph || spec.hubMode === 'sphere') && hubVerifyPts.length > 0) {
-      for (let pass = 0; pass < 3; pass++) {
+      for (let pass = 0; pass < 4; pass++) {
         let worstCoreDeficit = 0;
         let worstSphereDeficit = 0;
+        let anySleeveBumped = false;
         for (let i = 0; i < hubVerifyPts.length; i++) {
           const vp = hubVerifyPts[i];
           const sl = sleeves[vp.sleeveIdx];
           if (sl && vp.lz > sl.zArcStart - 0.002) continue;
           const dVal = ShellGenerator._evalOuterSDF(P.x + vp.x, P.y + vp.y, P.z + vp.z, desc, blendR);
           const deficit = dVal + vp.reqDepth;
-          if (deficit > worstCoreDeficit) worstCoreDeficit = deficit;
-
+          if (deficit > 0.0002) {
+            if (vp.lz > 0.009 && sl) {
+              sl.rHub += Math.min(0.008, deficit * 1.1 + 0.0003);
+              sl.rArc = Math.max(sl.rArc, sl.rHub * 0.72);
+              anySleeveBumped = true;
+            } else if (deficit > worstCoreDeficit) {
+              worstCoreDeficit = deficit;
+            }
+          }
           if (desc.hubSphereR > 0 && vp.lz <= 0.015) {
             const sDist = Math.hypot(vp.x, vp.y, vp.z) - desc.hubSphereR + vp.reqDepth;
             if (sDist > worstSphereDeficit) worstSphereDeficit = sDist;
           }
         }
-        if (worstCoreDeficit <= 0.0002 && worstSphereDeficit <= 0.0002) break;
+        if (worstCoreDeficit <= 0.0002 && worstSphereDeficit <= 0.0002 && !anySleeveBumped) break;
         if (worstCoreDeficit > 0.0002) {
-          desc.coreR += Math.min(0.010, worstCoreDeficit * 1.06 + 0.0003);
+          desc.coreR += Math.min(0.012, worstCoreDeficit * 1.08 + 0.0004);
         }
         if (worstSphereDeficit > 0.0002) {
-          desc.hubSphereR += Math.min(0.012, worstSphereDeficit * 1.06 + 0.0004);
+          desc.hubSphereR += Math.min(0.014, worstSphereDeficit * 1.08 + 0.0005);
         }
       }
     }
@@ -492,7 +498,6 @@ class ShellGenerator {
     const sleeves = desc.sleeves;
     const cc = desc.coreCenter || { x: 0, y: 0, z: 0 };
 
-    // Tight pairwise smooth union: forms clean fillets between sleeves WITHOUT LSE multi-primitive ballooning!
     const foldSmoothUnion = (arr, k) => {
       let d = arr[0];
       for (let i = 1; i < arr.length; i++) {
@@ -528,17 +533,8 @@ class ShellGenerator {
         allDists.push(ShellGenerator._evalSleeveSD(qx, qy, qz, sl, P, curRad, lenScale));
       }
 
-      const kFillet = Math.max(0.0085, Math.min(0.022, blendR * 1.15 + 0.006 * sm));
-      let dSculpt = foldSmoothUnion(allDists, kFillet);
-
-      // Hug the back tightly when morphing near sculpted state (fades smoothly out as it turns into a sphere)
-      if (desc.backDir && desc.outerBackDist !== null && m < 0.65) {
-        const backD = (qx * desc.backDir.x + qy * desc.backDir.y + qz * desc.backDir.z) - desc.outerBackDist;
-        const dTrim = -ShellGenerator._smin(-dSculpt, -backD, desc.kBack || 0.011);
-        const backW = 1.0 - Math.min(1, m / 0.65);
-        const sb = backW * backW * (3 - 2 * backW);
-        dSculpt = dSculpt * (1 - sb) + dTrim * sb;
-      }
+      const kFillet = Math.max(0.008, Math.min(0.020, blendR * 1.1 + 0.005 * sm));
+      const dSculpt = foldSmoothUnion(allDists, kFillet);
 
       if (m <= 0.42) return dSculpt;
       const blendSphereU = Math.min(1, (m - 0.42) / 0.56);
@@ -552,13 +548,8 @@ class ShellGenerator {
       for (let i = 0; i < sleeves.length; i++) {
         allDists.push(ShellGenerator._evalSleeveSD(qx, qy, qz, sleeves[i], P));
       }
-      const kFillet = Math.max(0.0085, Math.min(0.020, blendR * 1.10));
-      let d = foldSmoothUnion(allDists, kFillet);
-      if (desc.backDir && desc.outerBackDist !== null) {
-        const backD = (qx * desc.backDir.x + qy * desc.backDir.y + qz * desc.backDir.z) - desc.outerBackDist;
-        d = -ShellGenerator._smin(-d, -backD, desc.kBack || 0.011);
-      }
-      return d;
+      const kFillet = Math.max(0.008, Math.min(0.018, blendR * 1.05));
+      return foldSmoothUnion(allDists, kFillet);
     }
 
     const kLeg = desc.hubMode === 'rounded-core' ? Math.max(blendR, 0.014) : blendR;

@@ -1088,8 +1088,18 @@ class MorphCaptureStudio {
 
         const strutMorphs = [];
         for (const s of treeModel.struts) {
-          const dGeo = CinemaProps.buildSuperellipseStrutGeo(THREE, s, 1.0);
-          const bGeo = CinemaProps.buildSuperellipseStrutGeo(THREE, s, 0.0);
+          const pA = treeModel.nodes[s.a], pB = treeModel.nodes[s.b];
+          const midX = (s.startPt.x + s.endPt.x) * 0.5;
+          const midY = (s.startPt.y + s.endPt.y) * 0.5;
+          const midZ = (s.startPt.z + s.endPt.z) * 0.5;
+          const uz = s.frame.uz;
+          const zNodeA = (pA.x - midX) * uz.x + (pA.y - midY) * uz.y + (pA.z - midZ) * uz.z;
+          const zNodeB = (pB.x - midX) * uz.x + (pB.y - midY) * uz.y + (pB.z - midZ) * uz.z;
+          const zLo = Math.min(zNodeA, zNodeB);
+          const zHi = Math.max(zNodeA, zNodeB);
+
+          const dGeo = CinemaProps.buildSuperellipseStrutGeo(THREE, s, 1.0, zLo, zHi);
+          const bGeo = CinemaProps.buildSuperellipseStrutGeo(THREE, s, 0.0, zLo - 0.004, zHi + 0.004);
           const dPos = new Float32Array(dGeo.getAttribute('position').array);
           const dNrm = new Float32Array(dGeo.getAttribute('normal').array);
           const bPos = new Float32Array(bGeo.getAttribute('position').array);
@@ -1106,7 +1116,6 @@ class MorphCaptureStudio {
           strutMorphs.push({ mesh: sm, geo: mGeo, mat: mMat, dPos, dNrm, bPos, bNrm });
         }
 
-        // Compact balls: <= 2x dowel diameter (radius 0.0165m = 33mm diam vs 18mm dowel!)
         const cBallMat = makeGlossMat('#c4121f');
         const cBallGeo = new THREE.SphereGeometry(0.0165, 22, 16);
         const cBalls = [];
@@ -1424,12 +1433,12 @@ class MorphCaptureStudio {
       }
 
       if (shotId === 'ch6-christmas-tree') {
-        this._showProgress(`${batchTag}${shotDef.label}`, 'Sculpting 16-Node Twisted Christmas Tree…', 'Baking Pure Glossy Shells…', 5);
+        this._showProgress(`${batchTag}${shotDef.label}`, 'Sculpting 16-Node Twisted Christmas Tree…', 'Matching Finale Transition Seamlessly…', 5);
         await new Promise(r => setTimeout(r, 12));
 
-        const treeModel = typeof CinemaProps !== 'undefined'
-          ? CinemaProps.createChristmasTreeModel()
-          : SculptureGenerator.generateSpiralHorn({ bays: 4, height: 1.48, orbit: 0.08, tubeR: 0.40, taper: 0.72, turns: 0.52, twistDeg: 118, capStyle: 'finial' });
+        const treeModel = (ns.model.mode === 'spiral' && ns.model.nodes.length >= 12)
+          ? ns.model
+          : (typeof CinemaProps !== 'undefined' ? CinemaProps.createChristmasTreeModel() : ns.model);
         treeModel.computeGeometry();
 
         const treeRes = Math.min(84, Math.max(46, Math.round(resolution * 0.72)));
@@ -1457,7 +1466,8 @@ class MorphCaptureStudio {
         tBox.getSize(tSize);
 
         const tHero = this._pickBestUnderbellyHero(treeModel);
-        const thNode = treeModel.nodes[tHero.heroIdx] || treeModel.nodes[0];
+        const thIdx = (ns.model === treeModel) ? heroIdx : tHero.heroIdx;
+        const thNode = treeModel.nodes[thIdx] || treeModel.nodes[0];
         const treeHeroPos = new THREE.Vector3(thNode.x, thNode.y + treeLiftY, thNode.z);
 
         const palette = typeof CinemaProps !== 'undefined' ? CinemaProps.TREE_COLORS : ['#c4121f', '#047857', '#0284c7', '#c2410c', '#6d28d9', '#1d4ed8'];
@@ -1478,7 +1488,7 @@ class MorphCaptureStudio {
               const cm = new THREE.Mesh(sr.shellGeo, mat);
               cm.renderOrder = 6;
               tShellsGrp.add(cm);
-              nodeShellEntries.push({ mesh: cm, mat, baseHex, idx: k });
+              nodeShellEntries.push({ mesh: cm, mat, baseHex, isHero: sr.nodeIdx === thIdx, idx: k });
             }
           }
         }
@@ -1486,7 +1496,8 @@ class MorphCaptureStudio {
         scene.add(treeBuilt);
         treePack = {
           treeBuilt, treeCenter, tSize, treeHeroPos,
-          treeHeroDir: tHero.underbellyDir, nodeShellEntries
+          treeHeroDir: (ns.model === treeModel ? underbellyDir : tHero.underbellyDir),
+          nodeShellEntries
         };
       }
 
@@ -1546,7 +1557,7 @@ class MorphCaptureStudio {
             pos: tgt.clone().addScaledVector(dir, wideDist * (1.04 - 0.58 * zoomIn))
           };
 
-          const lumberBlend = this._seg(u, 0.34, 0.76);
+          const lumberBlend = this._seg(u, 0.42, 0.80);
           const invL = 1 - lumberBlend;
           for (const sm of dowelPack.strutMorphs) {
             const pAttr = sm.geo.getAttribute('position');
@@ -1566,9 +1577,9 @@ class MorphCaptureStudio {
             nAttr.needsUpdate = true;
           }
 
-          const showSculpted = u > 0.54;
-          const ballFade = 1.0 - this._seg(u, 0.56, 0.80);
-          const hubFade = this._seg(u, 0.54, 0.82);
+          const showSculpted = u > 0.58;
+          const ballFade = 1.0 - this._seg(u, 0.60, 0.84);
+          const hubFade = this._seg(u, 0.58, 0.86);
           for (const bm of dowelPack.cBalls) {
             bm.visible = ballFade > 0.02;
             bm.scale.setScalar(0.96 + 0.36 * lumberBlend);
@@ -1580,7 +1591,7 @@ class MorphCaptureStudio {
           dowelPack.hubMat.opacity = hubFade;
           dowelPack.hubMat.transparent = hubFade < 0.99;
 
-          captionLbl = u < 0.34 ? 'Distant Dowels & Compact Balls (<2×)' : (u < 0.78 ? 'Dowels → Mixed Dimensional Lumber' : 'Sculpted Back-Hugging Hubs');
+          captionLbl = u < 0.42 ? 'Distant Dowels & Compact Balls (<2×)' : (u < 0.82 ? 'Dowels → Mixed Dimensional Lumber' : 'Sculpted Back-Hugging Hubs');
           this._showProgress(`${batchTag}${shotDef.label}`, `Frame ${i + 1} / ${renderCount}  •  ${captionLbl}`, subLine, (i / renderCount) * 100);
           await new Promise(r => setTimeout(r, 2));
 
@@ -1606,25 +1617,29 @@ class MorphCaptureStudio {
           const ba = look.blueAmberFactor || 0;
           const isTranslucentPhase = smk > 0.35 || ba > 0.35;
 
+          // Expressive Sphere -> Sculpted -> Half-Sphere -> Sculpted exploration!
           let hubMorphVal = 0.0;
           if (sphereWrap) {
             const isSeamlessLoop = orbitMode === 'orbit360' || orbitMode === 'orbit720';
-            if (u < 0.18) hubMorphVal = 1.0 - this._smoother(u / 0.18);
+            if (u < 0.16) hubMorphVal = 1.0 - this._smoother(u / 0.16);
+            else if (u >= 0.24 && u <= 0.44) hubMorphVal = 0.58 * this._bell(u, 0.24, 0.44);
             else if (isSeamlessLoop && u > 0.90) hubMorphVal = this._smoother((u - 0.90) / 0.10);
           }
 
-          let epoxyMmNow = Math.max(6.8, baseEpoxyMm);
-          let wallMmNow = Math.max(1.6, ns.state.wallThicknessMm || 1.8);
+          // Dramatic thickness swell (1.6mm -> 13.5mm) & sleeve telescope (26mm -> 82mm)
+          let epoxyMmNow = baseEpoxyMm;
+          let wallMmNow = 1.8;
           if (thicknessPulse) {
-            const thinWave = Math.max(smk * 0.92, this._bell(u, 0.28, 0.62) * 0.55);
-            epoxyMmNow = epoxyMmNow * (1 - thinWave) + 1.45 * thinWave;
-            wallMmNow = wallMmNow * (1 - thinWave) + 1.25 * thinWave;
+            const thickWave = 0.5 - 0.5 * Math.cos(u * Math.PI * 4.0);
+            epoxyMmNow = 1.6 + 11.9 * thickWave;
+            wallMmNow = 1.2 + 1.4 * thickWave;
+            if (smk > 0.4) epoxyMmNow = Math.min(epoxyMmNow, 3.6);
           }
 
-          let sleeveMmNow = Math.max(46, baseSleeveMm);
+          let sleeveMmNow = baseSleeveMm;
           if (sleevePulse) {
-            const sWave = 0.5 - 0.5 * Math.cos(u * Math.PI * 2.0);
-            sleeveMmNow = 38 + 24 * sWave;
+            const sWave = 0.5 - 0.5 * Math.cos(u * Math.PI * 4.0 + 0.7);
+            sleeveMmNow = 26 + 56 * sWave;
           }
 
           const cutRes = StrutCutter.computeAllCuts(jModel, {
@@ -1645,7 +1660,6 @@ class MorphCaptureStudio {
           for (const item of (cutRes.items || [])) cutMap.set(item.strut.id, item);
 
           if (isTranslucentPhase && typeof CinemaProps !== 'undefined' && CinemaProps.buildFingerJointGroup) {
-            // Show realistic Voronoi-clipped Finger-Jointed wood inside Smoky Glass & Blue/Yellow Glow!
             const fjGrp = CinemaProps.buildFingerJointGroup(THREE, jModel, {
               nodeIdx: 0,
               stubLen: 0.24,
@@ -1678,8 +1692,8 @@ class MorphCaptureStudio {
             }
           }
 
-          const flareMax = epoxyMmNow < 3.0 ? 0.42 : 0.56;
-          const flareWave = Math.max(0.18, Math.min(flareMax, baseFlare + 0.10 * Math.sin(u * Math.PI * 2)));
+          const flareMax = epoxyMmNow < 3.0 ? 0.42 : 0.64;
+          const flareWave = Math.max(0.16, Math.min(flareMax, baseFlare + 0.14 * Math.sin(u * Math.PI * 4)));
           const blendR = Math.max(0.012, baseBlendMm / 1000);
 
           if (sculptWrapSession && sculptWrapMat) {
@@ -1700,9 +1714,9 @@ class MorphCaptureStudio {
             }
             const evalFn = (x, y, z) => ShellGenerator._evalOuterSDF(x, y, z, desc, blendR);
             ShrinkWrapMorph.step(sculptWrapSession, evalFn, {
-              steps: i === 0 ? 16 : 5,
+              steps: i === 0 ? 16 : 6,
               finalProj: 1,
-              maxStep: 0.0024,
+              maxStep: 0.0026,
               tangWeight: 0.36,
               updateGeo: true
             });
@@ -1711,7 +1725,6 @@ class MorphCaptureStudio {
               sculptWrapMesh.material = smokyGlassMat;
             } else if (ba > 0.45 && amberBluePair) {
               sculptWrapMesh.material = amberBluePair.shellMat;
-              // Also render glowing yellow/amber inner epoxy jacket right inside the blue Fresnel shell!
               const epGlowGeo = sculptWrapSession.geo.clone();
               const ePos = epGlowGeo.getAttribute('position').array;
               const eNrm = epGlowGeo.getAttribute('normal').array;
@@ -1741,9 +1754,9 @@ class MorphCaptureStudio {
           }
 
           captionLbl = hubMorphVal > 0.12
-            ? `Sphere → Back-Hugging Wrap (${Math.round(hubMorphVal * 100)}%)`
+            ? `Sphere → Hub Wrap (${Math.round(hubMorphVal * 100)}%)`
             : (look.label || 'Pure Glossy Red');
-          if (thicknessPulse && epoxyMmNow < 2.6) captionLbl += ` • Thin ${epoxyMmNow.toFixed(1)}mm`;
+          if (thicknessPulse) captionLbl += ` • ${epoxyMmNow.toFixed(1)}mm / Sleeve ${Math.round(sleeveMmNow)}mm`;
 
           this._showProgress(`${batchTag}${shotDef.label}`, `Frame ${i + 1} / ${renderCount}  •  ${captionLbl}`, subLine, (i / renderCount) * 100);
           await new Promise(r => setTimeout(r, 2));
@@ -1790,7 +1803,7 @@ class MorphCaptureStudio {
             const ch = focusChunks[k];
             const cStart = cutWinStart + k * cutSlot;
             const cEnd = cStart + cutSlot;
-            const sliceAt = cStart + cutSlot * 0.64;
+            const sliceAt = cStart + cutSlot * (k > 0 ? 0.68 : 0.64);
 
             if (u < sliceAt) {
               ch.mesh.position.copy(ch.basePos);
@@ -1814,15 +1827,22 @@ class MorphCaptureStudio {
             if (activeIdx >= 0 && u < 0.81) {
               sawPack.sawBlade.visible = true;
               const curCh = focusChunks[activeIdx];
-              if (activeIdx > 0 && activeCutPhase < 0.18) {
+              if (activeIdx > 0 && activeCutPhase < 0.24) {
+                // Smooth open-air parabolic arc around the free beam tip — NEVER crosses through solid wood!
                 const prevExit = this._evalSawCutPose(THREE, focusChunks[activeIdx - 1], 1.0);
                 const nextEntry = this._evalSawCutPose(THREE, curCh, 0.0);
-                const trU = this._smoother(activeCutPhase / 0.18);
-                sawPack.sawBlade.position.lerpVectors(prevExit.pos, nextEntry.pos, trU);
+                const trU = this._smoother(activeCutPhase / 0.24);
+                const arc = Math.sin(trU * Math.PI);
+                const clearRad = prevExit.pos.clone().add(nextEntry.pos).multiplyScalar(0.5).sub(heroPos);
+                if (clearRad.lengthSq() < 1e-4) clearRad.set(0, 1, 0);
+                clearRad.normalize();
+                sawPack.sawBlade.position.lerpVectors(prevExit.pos, nextEntry.pos, trU)
+                  .addScaledVector(clearRad, arc * 0.065)
+                  .addScaledVector(curCh.outDir, -arc * 0.055);
                 sawPack.sawBlade.quaternion.copy(prevExit.quat).slerp(nextEntry.quat, trU);
-                captionLbl = 'Saw Gliding Smoothly to Next Cut';
+                captionLbl = 'Saw Arcs Through Open Air to Next Cut';
               } else {
-                const cutPhase = activeIdx > 0 ? (activeCutPhase - 0.18) / 0.82 : activeCutPhase;
+                const cutPhase = activeIdx > 0 ? (activeCutPhase - 0.24) / 0.76 : activeCutPhase;
                 const pose = this._evalSawCutPose(THREE, curCh, this._clamp01(cutPhase));
                 sawPack.sawBlade.position.copy(pose.pos);
                 sawPack.sawBlade.quaternion.copy(pose.quat);
@@ -1987,11 +2007,20 @@ class MorphCaptureStudio {
           bctx.drawImage(glCanvas, 0, 0, outW, outH);
 
         } else if (shotId === 'ch5-xray-cutaway') {
-          camPose = this._evalOrbitCamera(THREE, heroPos, underbellyDir, u, orbitMode === 'locked' ? 'locked' : 'arc180', closeDist * 1.04);
+          // Return cleanly to `underbellyDir` at u=1.0 so ch5 -> ch6 Tree Finale is 100% seamless!
+          const arcWave = Math.sin(u * Math.PI);
+          const azOff = (arcWave * 0.85) * (u < 0.5 ? -1 : 1);
+          const camDirNow = underbellyDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), azOff).normalize();
+          const distNow = closeDist * (1.04 + 0.06 * arcWave);
+          camPose = {
+            target: heroPos.clone(),
+            pos: heroPos.clone().addScaledVector(camDirNow, distNow),
+            camDir: camDirNow
+          };
           const sh = getStaticShell('tight_xray', 'sphere-morph', 0.0, true);
 
           const wireWave = this._bell(u, 0.02, 0.48);
-          const cutFrac = this._bell(u, 0.36, 0.96) * 0.64;
+          const cutFrac = this._bell(u, 0.34, 0.90) * 0.64;
           const clipPlanes = [];
           if (cutFrac > 0.005) {
             const livePlaneN = camPose.camDir.clone().multiplyScalar(-1).normalize();
@@ -2000,15 +2029,15 @@ class MorphCaptureStudio {
             clipPlanes.push(new THREE.Plane(livePlaneN, -(worldDepth - sliceOff)));
           }
 
-          const sCol = new THREE.Color('#0284c7').lerp(new THREE.Color('#c4121f'), this._seg(u, 0.32, 0.56));
-          const shellOp = 0.48 + this._seg(u, 0.32, 0.56) * 0.52;
+          const sCol = new THREE.Color('#0284c7').lerp(new THREE.Color('#c4121f'), this._seg(u, 0.72, 0.95));
+          const shellOp = 0.46 + this._seg(u, 0.72, 0.95) * 0.54;
           const shellMat = makeGlossMat(sCol, {
             opacity: shellOp,
             isCutaway: clipPlanes.length > 0,
             clippingPlanes: clipPlanes
           });
           const epoxyMat = new MatPhys({
-            color: new THREE.Color('#fbbf24'), emissive: new THREE.Color('#d97706'), emissiveIntensity: 0.55,
+            color: new THREE.Color('#fbbf24'), emissive: new THREE.Color('#d97706'), emissiveIntensity: 0.65,
             roughness: 0.14, clearcoat: 0.85, envMapIntensity: 1.0,
             side: clipPlanes.length > 0 ? THREE.DoubleSide : THREE.FrontSide, clippingPlanes: clipPlanes
           });
@@ -2056,20 +2085,30 @@ class MorphCaptureStudio {
           bctx.drawImage(glCanvas, 0, 0, outW, outH);
 
         } else if (shotId === 'ch6-christmas-tree' && treePack) {
-          const pullU = this._smoother(this._clamp01(u / 0.56));
+          // Seamless start matching ch5 ending pose (`treeHeroPos`, `treeHeroDir`, `closeDist * 1.04`) and red color,
+          // then smoothly ignite multi-color hubs & pull back to reveal the whole tree!
+          const pullU = this._smoother(this._clamp01((u - 0.05) / 0.60));
+          const colorMix = this._seg(u, 0.08, 0.42);
+          for (const ne of treePack.nodeShellEntries) {
+            const redC = new THREE.Color('#c4121f');
+            const jewelC = new THREE.Color(ne.baseHex);
+            ne.mat.color.copy(redC).lerp(jewelC, colorMix);
+          }
+
           const treeDim = Math.max(treePack.tSize.x, treePack.tSize.y, treePack.tSize.z, 1.2);
           const wideTreeDist = treeDim * 1.48;
-          const startDist = Math.max(0.28, closeDist * 1.05);
+          const startDist = closeDist * 1.04;
           const dist = startDist * Math.pow(wideTreeDist / startDist, pullU);
 
           const startTgt = treePack.treeHeroPos;
           const endTgt = treePack.treeCenter.clone().add(new THREE.Vector3(0, 0.04, 0));
           const target = startTgt.clone().lerp(endTgt, Math.pow(pullU, 0.78));
 
-          const orbitAz = u * Math.PI * 1.45;
+          const orbitAz = Math.max(0, u - 0.06) * Math.PI * 1.45;
           const startDir = treePack.treeHeroDir.clone().normalize();
-          const endDir = new THREE.Vector3(Math.sin(orbitAz), 0.16 + 0.06 * Math.sin(u * Math.PI), Math.cos(orbitAz)).normalize();
-          const camDir = startDir.clone().lerp(endDir, Math.pow(pullU, 0.55)).normalize();
+          const baseAz = Math.atan2(startDir.x, startDir.z);
+          const endDir = new THREE.Vector3(Math.sin(baseAz + orbitAz), 0.16 + 0.06 * Math.sin(u * Math.PI), Math.cos(baseAz + orbitAz)).normalize();
+          const camDir = startDir.clone().lerp(endDir, Math.pow(pullU, 0.45)).normalize();
           const pos = target.clone().addScaledVector(camDir, dist);
           if (pos.y < 0.08) pos.y = 0.08;
           camPose = { pos, target, camDir };
@@ -2179,7 +2218,6 @@ class MorphCaptureStudio {
       this._setChrome(true);
     }
   }
-
   openPlayer() {
     if (!this.frames.length) return;
     this.closePlayer();
@@ -2430,25 +2468,38 @@ class MorphCaptureStudio {
       new THREE.Vector3(-0.18,  0.56, -0.81).normalize()
     ];
 
-    const swingDirs = [
-      new THREE.Vector3( 0.88,  0.04,  0.47).normalize(),
-      new THREE.Vector3(-0.56, -0.62,  0.55).normalize(),
-      new THREE.Vector3(-0.34,  0.66,  0.67).normalize(),
-      new THREE.Vector3( 0.28,  0.48, -0.83).normalize()
+    const swingDirsA = [
+      new THREE.Vector3( 0.90,  0.12,  0.42).normalize(),
+      new THREE.Vector3(-0.52, -0.66,  0.54).normalize(),
+      new THREE.Vector3(-0.38,  0.64,  0.67).normalize(),
+      new THREE.Vector3( 0.32,  0.44, -0.84).normalize()
+    ];
+
+    const swingDirsB = [
+      new THREE.Vector3( 0.56, -0.58,  0.59).normalize(),
+      new THREE.Vector3(-0.88,  0.18,  0.44).normalize(),
+      new THREE.Vector3( 0.44,  0.68,  0.59).normalize(),
+      new THREE.Vector3(-0.28,  0.34, -0.90).normalize()
     ];
 
     const doTwist = motionMode === 'full' || motionMode === 'twist';
     const doResize = motionMode === 'full' || motionMode === 'resize';
     const doSwing = motionMode === 'full' || motionMode === 'swing';
 
-    // Swing 3D entry angles RIGHT AT THE BEGINNING (0.02 -> 0.46) as requested!
-    const swingWave = doSwing ? this._bell(u, 0.02, 0.48) : 0;
-    const rollWave = doTwist ? this._seg(u, 0.04, 0.94) : 0;
-    const sizeWave = doResize ? this._bell(u, 0.12, 0.88) : 0;
-    const sizeWaveB = doResize ? this._bell(u, 0.22, 0.94) : 0;
+    // Two distinct smooth 3D angle-bend waves across the clip (starting immediately at u=0.02!)
+    const swingA = doSwing ? this._bell(u, 0.02, 0.48) : 0;
+    const swingB = doSwing ? this._bell(u, 0.46, 0.96) : 0;
+    const rollWave = doTwist ? this._seg(u, 0.02, 0.96) : 0;
+    const sizeWave = doResize ? this._bell(u, 0.06, 0.92) : 0;
+    const sizeWaveB = doResize ? this._bell(u, 0.16, 0.96) : 0;
 
     const lerp = (a, b, t) => a + (b - a) * t;
-    const curDirs = baseDirs.map((d0, idx) => d0.clone().lerp(swingDirs[idx], swingWave * 0.95).normalize());
+    const curDirs = baseDirs.map((d0, idx) => {
+      const v = d0.clone()
+        .lerp(swingDirsA[idx], swingA * 0.95)
+        .lerp(swingDirsB[idx], swingB * 0.85);
+      return v.normalize();
+    });
 
     const rolls = [
       0.20 + rollWave * Math.PI * 2.0,
@@ -2459,14 +2510,14 @@ class MorphCaptureStudio {
 
     const widths = [
       lerp(0.036, 0.015, sizeWave),
-      lerp(0.018, 0.040, sizeWave),
+      lerp(0.018, 0.042, sizeWave),
       lerp(0.008, 0.028, sizeWaveB),
-      lerp(0.020, 0.034, sizeWaveB)
+      lerp(0.020, 0.036, sizeWaveB)
     ];
     const heights = [
-      lerp(0.036, 0.054, sizeWave),
-      lerp(0.058, 0.026, sizeWave),
-      lerp(0.020, 0.042, sizeWaveB),
+      lerp(0.036, 0.056, sizeWave),
+      lerp(0.058, 0.024, sizeWave),
+      lerp(0.020, 0.044, sizeWaveB),
       lerp(0.038, 0.018, sizeWaveB)
     ];
 
@@ -2486,7 +2537,7 @@ class MorphCaptureStudio {
 
     const model = new TrussModel({ seed: 108, mode: 'single', nodes, struts, margin: 0.004 });
     const viewDir = new THREE.Vector3(0.24, 0.16, 0.96).normalize();
-    return { model, viewDir, rollWave, sizeWave, swingWave };
+    return { model, viewDir, rollWave, sizeWave, swingWave: Math.max(swingA, swingB) };
   }
 }
 

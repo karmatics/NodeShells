@@ -1,7 +1,7 @@
 /**
- * NodeShellsDocComponents — Interactive embedded 3D CAD stages (joint-centered orbit,
- * Voronoi-clipped interlocking finger joints with independent Fingers / Epoxy / Glass Shell layers)
- * & Video/Media Hub for DocumentReader `type: 'component'` blocks.
+ * NodeShellsDocComponents — Interactive embedded 3D CAD stages (with `⛶ Expand` pop-out modal!),
+ * Open Clamshell Halves Studio Photobooth (`📸 Clean Studio PNG`), and Video/Media Hub
+ * for DocumentReader `type: 'component'` blocks inside NodeShells Docs.
  */
 
 class NodeShellsDocEmbedComponent {
@@ -14,158 +14,19 @@ class NodeShellsDocEmbedComponent {
   }
 
   static _buildFingerJointGroup(THREE, model, opts = {}) {
-    const grp = new THREE.Group();
-    grp.name = 'DocFingerJointStruts';
-    if (typeof StrutCutter === 'undefined') return grp;
-
-    const stubLen = 0.24;
-
-    for (const s of model.struts) {
-      const nodePt = model.nodes[s.a];
-      const uOut = s.dir;
-      const seed = [((s.id * 1.73 + 0.41) % 7.3), ((s.id * 2.39 + 0.83) % 5.9), ((s.id * 0.97 + 0.27) % 6.1)];
-      const mat = typeof WoodMaterial3D !== 'undefined'
-        ? WoodMaterial3D.create(THREE, {
-            preset: opts.woodPreset || 'walnut',
-            profileId: s.profileId,
-            grainAxis: 'z',
-            scaleRef: 0.12,
-            boardSeed: seed,
-            lightness: opts.woodLightness || 1.34
-          })
-        : new THREE.MeshStandardMaterial({ color: 0xa67642, roughness: 0.62 });
-
-      const strutGrp = new THREE.Group();
-      const xf = TrussRenderer._strutTransform(THREE, s, null);
-      strutGrp.position.copy(xf.pos);
-      strutGrp.quaternion.copy(xf.quat);
-
-      const eDir = new THREE.Vector3(uOut.x, uOut.y, uOut.z).normalize();
-      strutGrp.userData = {
-        strutId: s.id,
-        basePos: xf.pos.clone(),
-        explodeDir: eDir
-      };
-
-      const planesA = StrutCutter.computeEndCutPlanes(model, s, 'a', {
-        gap: 0.0014,
-        angleMode: 'arbitrary',
-        maxCutsPolicy: 'unlimited',
-        tightenGaps: true,
-        hubMode: 'shell-first',
-        hubBackStop: true,
-        hubBackTuck: 0.55,
-        hubSpherePad: 0.002
-      });
-
-      const uncutBox = StrutCutter.createStrutBoxPolyhedron(s);
-      const farOff = (nodePt.x * uOut.x + nodePt.y * uOut.y + nodePt.z * uOut.z) + stubLen;
-      const baseStub = StrutCutter.clipPolyhedron(uncutBox, uOut, farOff, { isCut: false, tag: 'stubCap' });
-
-      // Apply Voronoi miter cuts first so we know exact furthest & recessed tip extents
-      let miteredStub = baseStub;
-      for (const vp of planesA) {
-        miteredStub = StrutCutter.clipPolyhedron(miteredStub, vp.normal, vp.offset, { isCut: true, tag: 'cutA' });
-      }
-
-      let minZ = Infinity, maxCutZ = -Infinity;
-      for (const f of miteredStub) {
-        for (const v of (f.verts || [])) {
-          const lz = (v.x - nodePt.x) * uOut.x + (v.y - nodePt.y) * uOut.y + (v.z - nodePt.z) * uOut.z;
-          if (lz < minZ) minZ = lz;
-          if (f.isCut && lz > maxCutZ) maxCutZ = lz;
-        }
-      }
-      if (!isFinite(minZ)) minZ = 0;
-      if (!isFinite(maxCutZ)) maxCutZ = minZ + 0.014;
-
-      // Flat-bottomed saw slot root sits cleanly behind the mitered tip; kerf grooves sit behind the slots
-      const zSlotBottom = Math.max(minZ + 0.018, maxCutZ + 0.012);
-      const zFingerBase = zSlotBottom + 0.001;
-      const shaftBackN = { x: -uOut.x, y: -uOut.y, z: -uOut.z };
-      const nDotBack = nodePt.x * shaftBackN.x + nodePt.y * shaftBackN.y + nodePt.z * shaftBackN.z;
-      const nDotFwd = nodePt.x * uOut.x + nodePt.y * uOut.y + nodePt.z * uOut.z;
-
-      // Two shallow, realistic 2.2mm circumferential saw-kerf lock grooves behind the finger comb
-      const k1Start = zFingerBase + 0.009;
-      const k2Start = zFingerBase + 0.021;
-      const shaftSegs = [
-        [zFingerBase, k1Start],
-        [k1Start + 0.0022, k2Start],
-        [k2Start + 0.0022, stubLen]
-      ];
-      for (const [z0, z1] of shaftSegs) {
-        let segPoly = StrutCutter.clipPolyhedron(baseStub, shaftBackN, nDotBack - z0, { isCut: true, tag: 'kerfWall' });
-        segPoly = StrutCutter.clipPolyhedron(segPoly, uOut, nDotFwd + z1, { isCut: true, tag: 'kerfWall' });
-        if (segPoly && segPoly.length >= 4) {
-          const sGeo = StrutCutter.polyhedronToBufferGeometry(THREE, segPoly, s);
-          const sMesh = new THREE.Mesh(sGeo, mat);
-          sMesh.castShadow = true;
-          strutGrp.add(sMesh);
-        }
-      }
-
-      // Subtle recessed neck inside the two shallow kerf grooves (84% cross-section = crisp 2mm groove depth)
-      const neckStrut = Object.assign({}, s, {
-        w: s.w * 0.84,
-        h: s.h * 0.84,
-        startPt: { x: nodePt.x + uOut.x * (k1Start - 0.001), y: nodePt.y + uOut.y * (k1Start - 0.001), z: nodePt.z + uOut.z * (k1Start - 0.001) },
-        endPt:   { x: nodePt.x + uOut.x * (k2Start + 0.003), y: nodePt.y + uOut.y * (k2Start + 0.003), z: nodePt.z + uOut.z * (k2Start + 0.003) }
-      });
-      const neckGeo = StrutCutter.polyhedronToBufferGeometry(THREE, StrutCutter.createStrutBoxPolyhedron(neckStrut), s);
-      const neckMesh = new THREE.Mesh(neckGeo, mat);
-      neckMesh.castShadow = true;
-      strutGrp.add(neckMesh);
-
-      // Saw-cuttable parallel finger comb: protruding teeth keep exact Voronoi miter (ZERO collision!),
-      // while alternating slots stop at a crisp flat saw-cut plane `zSlotBottom`
-      const sliceWide = s.w >= s.h;
-      const spanAxis = sliceWide ? s.frame.ux : s.frame.uy;
-      const spanDim = sliceWide ? s.w : s.h;
-      const fingerCount = spanDim < 0.025 ? 3 : 5;
-      const slotKerf = Math.min(0.0018, spanDim / (fingerCount * 4.0));
-      const slicePitch = spanDim / fingerCount;
-      const toothThick = Math.max(0.0020, slicePitch - slotKerf);
-      const phase = s.id % 2;
-
-      const slabPosN = spanAxis;
-      const slabNegN = { x: -spanAxis.x, y: -spanAxis.y, z: -spanAxis.z };
-      const nDotSpan = nodePt.x * spanAxis.x + nodePt.y * spanAxis.y + nodePt.z * spanAxis.z;
-
-      for (let fi = 0; fi < fingerCount; fi++) {
-        const isProtrudingTooth = ((fi + phase) % 2) === 0;
-        const centerOffset = -spanDim * 0.5 + (fi + 0.5) * slicePitch;
-        const halfT = toothThick * 0.5;
-
-        let fPoly = StrutCutter.clipPolyhedron(miteredStub, slabPosN, nDotSpan + centerOffset + halfT, { isCut: true, tag: 'fingerSide' });
-        fPoly = StrutCutter.clipPolyhedron(fPoly, slabNegN, -(nDotSpan + centerOffset - halfT), { isCut: true, tag: 'fingerSide' });
-        fPoly = StrutCutter.clipPolyhedron(fPoly, uOut, nDotFwd + zFingerBase + 0.0005, { isCut: false, tag: 'fingerJoin' });
-
-        if (!isProtrudingTooth) {
-          // Flat saw-blade slot bottom perpendicular to the board axis
-          fPoly = StrutCutter.clipPolyhedron(fPoly, shaftBackN, nDotBack - zSlotBottom, { isCut: true, tag: 'cutA' });
-        }
-
-        if (fPoly && fPoly.length >= 4 && StrutCutter.computePolyhedronVolume(fPoly) > 1e-9) {
-          const fGeo = StrutCutter.polyhedronToBufferGeometry(THREE, fPoly, s);
-          const fMesh = new THREE.Mesh(fGeo, mat);
-          fMesh.castShadow = true;
-          strutGrp.add(fMesh);
-        }
-      }
-
-      grp.add(strutGrp);
+    if (typeof CinemaProps !== 'undefined' && typeof CinemaProps.buildFingerJointGroup === 'function') {
+      return CinemaProps.buildFingerJointGroup(THREE, model, opts);
     }
-    return grp;
+    return new THREE.Group();
   }
-  /**
-   * Builds a crystal-clear or smoky polished-glass shell material that ALWAYS keeps
-   * internal finger joints and wood grain sharply legible in WebGL without milky blurring.
-   */
+
   static _makeClearGlassShellMat(THREE, smoky = false, cutaway = false) {
+    if (smoky && typeof CinemaFX !== 'undefined' && typeof CinemaFX.createSmokySunglassesMaterial === 'function') {
+      return CinemaFX.createSmokySunglassesMaterial(THREE, { opacity: 0.50, isCutaway: cutaway });
+    }
     const MatCls = THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial;
     const mat = new MatCls({
-      color: new THREE.Color(smoky ? '#18202c' : '#d9f2ff'),
+      color: new THREE.Color(smoky ? '#07090e' : '#d9f2ff'),
       roughness: 0.035,
       metalness: 0.0,
       clearcoat: 1.0,
@@ -174,7 +35,7 @@ class NodeShellsDocEmbedComponent {
       reflectivity: 1.0,
       envMapIntensity: 2.1,
       transparent: true,
-      opacity: smoky ? 0.34 : 0.16,
+      opacity: smoky ? 0.50 : 0.16,
       depthWrite: false,
       side: cutaway ? THREE.DoubleSide : THREE.FrontSide
     });
@@ -186,13 +47,40 @@ class NodeShellsDocEmbedComponent {
           vec3 gN = normalize(normal);
           float ndv = abs(dot(gN, gV));
           float fres = pow(1.0 - ndv, 2.6);
-          vec3 edgeTint = ${smoky ? 'vec3(0.45, 0.62, 0.80)' : 'vec3(0.86, 0.97, 1.0)'};
-          gl_FragColor.rgb += edgeTint * fres * 0.72;
-          gl_FragColor.a = clamp(${smoky ? '0.20' : '0.07'} + fres * ${smoky ? '0.52' : '0.46'}, 0.05, 0.74);
+          vec3 edgeTint = ${smoky ? 'vec3(0.65, 0.78, 0.92)' : 'vec3(0.86, 0.97, 1.0)'};
+          gl_FragColor.rgb += edgeTint * fres * 0.65;
+          gl_FragColor.a = clamp(${smoky ? '0.42' : '0.07'} + fres * ${smoky ? '0.44' : '0.46'}, 0.05, 0.84);
           #include <dithering_fragment>
         `);
     };
     return mat;
+  }
+
+  static openExpandedModal(title, renderFn) {
+    if (typeof UITools === 'undefined' || typeof UITools.makeDialog !== 'function') return null;
+    NodeShellsDocEmbedComponent.setAllPaused(true);
+    const body = makeElement('div', {
+      style: { width: '100%', height: '100%', display: 'flex', flexDirection: 'column', minHeight: '0' }
+    });
+    const w = Math.min(1380, Math.round((window.innerWidth || 1280) * 0.92));
+    const h = Math.min(860, Math.round((window.innerHeight || 800) * 0.88));
+    const dlg = UITools.makeDialog({
+      title: `⛶ ${title}`,
+      contentElement: body,
+      size: [w, h],
+      noPadding: true,
+      onClose: () => {
+        // Trigger cleanups pushed while modal was open if tracked on body
+        if (Array.isArray(body._modalCleanups)) {
+          while (body._modalCleanups.length) {
+            try { body._modalCleanups.pop()(); } catch (e) {}
+          }
+        }
+        NodeShellsDocEmbedComponent.setAllPaused(false);
+      }
+    });
+    renderFn(body);
+    return dlg;
   }
 
   static async render(container, opts = {}) {
@@ -201,16 +89,20 @@ class NodeShellsDocEmbedComponent {
     const isHero = preset === 'hero-morph';
     const isGlassFinger = preset === 'glass-finger';
     const isSpaceFrame = !isHero && !isGlassFinger;
+    const isExpanded = !!opts._isExpanded;
     container.innerHTML = '';
 
     const card = makeElement('div', {
       style: {
         width: '100%',
-        borderRadius: '12px',
+        height: isExpanded ? '100%' : 'auto',
+        borderRadius: isExpanded ? '0' : '12px',
         overflow: 'hidden',
-        border: '1.5px solid var(--dr-border-strong, #334155)',
+        border: isExpanded ? 'none' : '1.5px solid var(--dr-border-strong, #334155)',
         background: '#090d14',
-        boxShadow: 'var(--dr-shadow-md)',
+        boxShadow: isExpanded ? 'none' : 'var(--dr-shadow-md)',
+        display: 'flex',
+        flexDirection: 'column',
         fontFamily: 'var(--dr-font-sans, system-ui, sans-serif)'
       }
     });
@@ -240,10 +132,34 @@ class NodeShellsDocEmbedComponent {
       style: { fontSize: '11px', fontFamily: 'var(--dr-font-mono, monospace)', color: '#94a3b8' }
     }, 'Mounting 3D viewport…');
 
-    header.append(titleEl, statusEl);
+    const rightHdr = makeElement('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, [statusEl]);
+    if (!isExpanded) {
+      rightHdr.appendChild(makeElement('button', {
+        style: {
+          padding: '4px 9px', borderRadius: '6px', cursor: 'pointer', fontWeight: '800', fontSize: '11px',
+          border: '1px solid #38bdf8', background: '#0c4a6e', color: '#e0f2fe'
+        },
+        title: 'Pop out into a large resizable 3D dialog',
+        onclick: (e) => {
+          e.stopPropagation();
+          NodeShellsDocEmbedComponent.openExpandedModal(labelText, (modalBody) => {
+            NodeShellsDocEmbedComponent.render(modalBody, Object.assign({}, opts, { _isExpanded: true, _modalHost: modalBody }));
+          });
+        }
+      }, '⛶ Expand'));
+    }
+
+    header.append(titleEl, rightHdr);
 
     const viewport = makeElement('div', {
-      style: { width: '100%', height: '410px', position: 'relative', background: '#070a10' }
+      style: {
+        width: '100%',
+        height: isExpanded ? 'auto' : '410px',
+        flex: isExpanded ? '1' : '0 0 auto',
+        minHeight: isExpanded ? '340px' : '410px',
+        position: 'relative',
+        background: '#070a10'
+      }
     });
 
     const controlsBar = makeElement('div', {
@@ -277,11 +193,11 @@ class NodeShellsDocEmbedComponent {
       revealT0: performance.now(),
       state: {
         mode: isSpaceFrame ? 'spiral' : 'single',
-        focusTarget: isSpaceFrame ? 'frame' : 'hub', // 'frame' | 'hub'
+        focusTarget: isSpaceFrame ? 'frame' : 'hub',
         heroNodeIdx: 0,
         hubMorph: isHero ? 0.35 : 0.0,
         hubMode: isHero ? 'sphere-morph' : 'shell-first',
-        revealLayer: isGlassFinger ? 'fingers-only' : 'all-candy', // 'fingers-only' | 'fingers-epoxy' | 'clear-glass' | 'smoky-glass' | 'all-candy' | 'xray-glass' | 'clay-terracotta'
+        revealLayer: isGlassFinger ? 'fingers-only' : 'all-candy',
         autoReveal: isGlassFinger,
         fingerTeeth: isGlassFinger,
         explodeMm: 0,
@@ -290,7 +206,7 @@ class NodeShellsDocEmbedComponent {
         spin: true
       }
     };
-    NodeShellsDocEmbedComponent._instances.add(inst);
+    if (!isExpanded) NodeShellsDocEmbedComponent._instances.add(inst);
 
     const disposeInst = () => {
       if (inst.disposed) return;
@@ -306,7 +222,10 @@ class NodeShellsDocEmbedComponent {
       if (inst.app && inst.app.destroy) { try { inst.app.destroy(); } catch (e) {} inst.app = null; }
     };
 
-    if (globalThis._activeDocumentReader) {
+    if (opts._modalHost) {
+      opts._modalHost._modalCleanups = opts._modalHost._modalCleanups || [];
+      opts._modalHost._modalCleanups.push(disposeInst);
+    } else if (globalThis._activeDocumentReader) {
       globalThis._activeDocumentReader._pageCleanups = globalThis._activeDocumentReader._pageCleanups || [];
       globalThis._activeDocumentReader._pageCleanups.push(disposeInst);
     }
@@ -356,10 +275,6 @@ class NodeShellsDocEmbedComponent {
         return best;
       };
 
-      /**
-       * Synchronously centers `controls.target` and camera distance on EITHER the hero joint hub
-       * OR the full structure bounding sphere (accounting for both vertical & horizontal FOV!).
-       */
       const centerCameraNow = () => {
         if (!inst.app?.camera || !inst.app?.controls || !inst.group) return;
         const THREE = inst.app.THREE;
@@ -396,7 +311,6 @@ class NodeShellsDocEmbedComponent {
           } else {
             pivot.set(n.x, n.y + liftY, n.z);
           }
-          // Pick a camera direction perpendicular to the struts so we see the hub clearly
           const inc = inst.model.nodeStruts[ni] || [];
           const dirs = inc.map(e => new THREE.Vector3(e.outDir.x, e.outDir.y, e.outDir.z).normalize());
           let bestDir = dir.clone(), bestMinAng = -1;
@@ -411,7 +325,6 @@ class NodeShellsDocEmbedComponent {
           const targetRadius = isGlassFinger ? 0.088 : 0.095;
           dist = Math.max(0.20, Math.min(0.28, (targetRadius / minHalfTan) * 1.15));
         } else {
-          // Fit the full space frame from its visible struts & shells bounding box
           const box = new THREE.Box3();
           const sg = inst.group.userData?.strutsGroup;
           const shg = inst.group.userData?.shellsGroup;
@@ -502,7 +415,7 @@ class NodeShellsDocEmbedComponent {
           shellShading: isClay ? 'clay-terracotta' : (isXray ? 'xray-glass' : (isGlassShell ? 'gem' : 'candy-dual')),
           shellColor: '#d91636',
           shellOpacity: isXray ? 0.44 : (isClay ? 1.0 : 0.62),
-          epoxyColor: '#e08a1e',
+          epoxyColor: '#fbbf24',
           epoxyOpacity: rl === 'fingers-epoxy' ? 0.42 : 0.94,
           shellWire: st.wire,
           shellResolution: isSpaceFrame ? 44 : 54,
@@ -561,9 +474,9 @@ class NodeShellsDocEmbedComponent {
           'fingers-only': 'Bare Wood Fingers (No Epoxy/Shell)',
           'fingers-epoxy': 'Wood Fingers + Translucent Epoxy Core',
           'clear-glass': 'Wood Fingers + Thin Clear Glass Shell',
-          'smoky-glass': 'Wood Fingers + Smoky Glass Shell',
+          'smoky-glass': '50% Neutral-Density Smoky Glass',
           'all-candy': 'Double-Layer Candy + Epoxy',
-          'xray-glass': 'Blue X-Ray + Epoxy Core',
+          'xray-glass': 'Blue X-Ray + Yellow Epoxy Glow',
           'clay-terracotta': 'Clay Maquette'
         };
         statusEl.textContent = `${layerTags[rl] || rl} • ${shCount} hub${shCount === 1 ? '' : 's'} • Drag to orbit`;
@@ -604,6 +517,7 @@ class NodeShellsDocEmbedComponent {
         }
       };
 
+      let autoRevealBtn = null;
       const stopAutoReveal = () => {
         if (inst.state.autoReveal) {
           inst.state.autoReveal = false;
@@ -616,14 +530,13 @@ class NodeShellsDocEmbedComponent {
         }
       };
 
-      let autoRevealBtn = null;
-
       if (isGlassFinger) {
         const revealDefs = [
           ['fingers-only', '🪵 Fingers Only'],
           ['fingers-epoxy', '🍯 + Epoxy Core'],
           ['clear-glass', '🪟 + Clear Glass'],
-          ['smoky-glass', '🕶️ Smoky Glass'],
+          ['smoky-glass', '🕶️ 50% Smoky'],
+          ['xray-glass', '💠 Blue+Yellow'],
           ['all-candy', '🍬 Candy']
         ];
         for (const [id, lbl] of revealDefs) {
@@ -670,8 +583,8 @@ class NodeShellsDocEmbedComponent {
         }, [
           makeElement('option', { value: 'all-candy', selected: true }, '🍬 Candy + Epoxy Core'),
           makeElement('option', { value: 'clear-glass' }, '🪟 Clear Glass Shell'),
-          makeElement('option', { value: 'smoky-glass' }, '🕶️ Smoky Glass'),
-          makeElement('option', { value: 'xray-glass' }, '💠 Blue X-Ray'),
+          makeElement('option', { value: 'smoky-glass' }, '🕶️ 50% Smoky Glass'),
+          makeElement('option', { value: 'xray-glass' }, '💠 Blue X-Ray + Yellow'),
           makeElement('option', { value: 'fingers-only' }, '🪵 Wood Only (No Shell)'),
           makeElement('option', { value: 'clay-terracotta' }, '🏺 Clay Maquette')
         ]);
@@ -747,7 +660,6 @@ class NodeShellsDocEmbedComponent {
       }
 
       rebuild(true);
-      // One deferred recenter after layout/ResizeObserver settles guarantees dead-center initial framing
       setTimeout(() => { if (!inst.disposed) centerCameraNow(); }, 90);
 
       if (isGlassFinger) {
@@ -755,23 +667,22 @@ class NodeShellsDocEmbedComponent {
         const tickReveal = (now) => {
           if (inst.disposed) return;
           if (inst.state.autoReveal && inst.app && !inst.app.isPaused) {
-            const period = 10500;
+            const period = 12000;
             const u = ((now - inst.revealT0) % period) / period;
             let wantLayer = 'fingers-only';
             let wantExplode = 0;
 
-            if (u < 0.36) {
-              // Phase 1: Wood fingers pull out & interlock cleanly with NO epoxy/shell covering them
+            if (u < 0.34) {
               wantLayer = 'fingers-only';
-              const p = u / 0.36;
-              wantExplode = Math.sin(p * Math.PI) * 32;
-            } else if (u < 0.68) {
-              // Phase 2: Translucent amber epoxy fills between the interlocking fingers (outer shell hidden)
+              wantExplode = Math.sin((u / 0.34) * Math.PI) * 32;
+            } else if (u < 0.62) {
               wantLayer = 'fingers-epoxy';
               wantExplode = 0;
+            } else if (u < 0.84) {
+              wantLayer = 'smoky-glass';
+              wantExplode = 0;
             } else {
-              // Phase 3: Ultra-thin clear glass shell wraps the joint
-              wantLayer = 'clear-glass';
+              wantLayer = 'xray-glass';
               wantExplode = 0;
             }
 
@@ -801,9 +712,365 @@ class NodeShellsDocEmbedComponent {
   }
 }
 
-class NodeShellsMediaComponent {
-  static async render(container) {
+class NodeShellsClamshellPhotoComponent {
+  static _splitGeoAlongX(THREE, geo, splitX) {
+    const posA = geo.getAttribute('position');
+    const nrmA = geo.getAttribute('normal');
+    if (!posA || !nrmA) return { leftGeo: null, rightGeo: null };
+
+    const leftP = [], leftN = [], rightP = [], rightN = [];
+    const pushTri = (pArr, nArr, va, na, vb, nb, vc, nc) => {
+      pArr.push(va[0], va[1], va[2], vb[0], vb[1], vb[2], vc[0], vc[1], vc[2]);
+      nArr.push(na[0], na[1], na[2], nb[0], nb[1], nb[2], nc[0], nc[1], nc[2]);
+    };
+    const lerpV = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const lerpN = (a, b, t) => {
+      const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t;
+      const l = Math.hypot(x, y, z) || 1;
+      return [x / l, y / l, z / l];
+    };
+
+    for (let i = 0; i < posA.count; i += 3) {
+      const pts = [
+        [posA.getX(i), posA.getY(i), posA.getZ(i)],
+        [posA.getX(i + 1), posA.getY(i + 1), posA.getZ(i + 1)],
+        [posA.getX(i + 2), posA.getY(i + 2), posA.getZ(i + 2)]
+      ];
+      const nms = [
+        [nrmA.getX(i), nrmA.getY(i), nrmA.getZ(i)],
+        [nrmA.getX(i + 1), nrmA.getY(i + 1), nrmA.getZ(i + 1)],
+        [nrmA.getX(i + 2), nrmA.getY(i + 2), nrmA.getZ(i + 2)]
+      ];
+      const d = pts.map(p => p[0] - splitX);
+      const isR = d.map(v => v >= 0);
+      const cntR = isR[0] + isR[1] + isR[2];
+      if (cntR === 0) {
+        pushTri(leftP, leftN, pts[0], nms[0], pts[1], nms[1], pts[2], nms[2]);
+      } else if (cntR === 3) {
+        pushTri(rightP, rightN, pts[0], nms[0], pts[1], nms[1], pts[2], nms[2]);
+      } else {
+        // Clip polygon cleanly into left (d <= 0) and right (d >= 0)
+        const clipSide = (keepRight) => {
+          const outP = [], outN = [];
+          for (let k = 0; k < 3; k++) {
+            const nk = (k + 1) % 3;
+            const inK = keepRight ? d[k] >= 0 : d[k] <= 0;
+            const inNK = keepRight ? d[nk] >= 0 : d[nk] <= 0;
+            if (inK) { outP.push(pts[k]); outN.push(nms[k]); }
+            if (inK !== inNK) {
+              const t = d[k] / (d[k] - d[nk]);
+              outP.push(lerpV(pts[k], pts[nk], t));
+              outN.push(lerpN(nms[k], nms[nk], t));
+            }
+          }
+          if (outP.length >= 3) {
+            const pArr = keepRight ? rightP : leftP;
+            const nArr = keepRight ? rightN : leftN;
+            for (let t = 1; t < outP.length - 1; t++) {
+              pushTri(pArr, nArr, outP[0], outN[0], outP[t], outN[t], outP[t + 1], outN[t + 1]);
+            }
+          }
+        };
+        clipSide(false);
+        clipSide(true);
+      }
+    }
+
+    const mk = (p, n) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+      g.computeBoundingBox();
+      return g;
+    };
+    return { leftGeo: mk(leftP, leftN), rightGeo: mk(rightP, rightN) };
+  }
+
+  static async render(container, opts = {}) {
     if (!container) return;
+    const isExpanded = !!opts._isExpanded;
+    container.innerHTML = '';
+
+    const card = makeElement('div', {
+      style: {
+        width: '100%',
+        height: isExpanded ? '100%' : 'auto',
+        borderRadius: isExpanded ? '0' : '12px',
+        overflow: 'hidden',
+        border: isExpanded ? 'none' : '1.5px solid var(--dr-border-strong, #334155)',
+        background: '#0b1019',
+        display: 'flex',
+        flexDirection: 'column',
+        fontFamily: 'var(--dr-font-sans, system-ui, sans-serif)'
+      }
+    });
+
+    const header = makeElement('div', {
+      style: {
+        display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px',
+        padding: '10px 14px', background: 'rgba(15, 23, 42, 0.94)', borderBottom: '1px solid rgba(255,255,255,0.1)'
+      }
+    });
+
+    const titleEl = makeElement('div', { style: { fontSize: '12px', fontWeight: '800', color: '#fde68a' } }, '📸 Open Clamshell Halves Studio (For AI Image-Gen Channel Simulation)');
+    const rightHdr = makeElement('div', { style: { display: 'flex', gap: '6px', alignItems: 'center' } });
+    if (!isExpanded) {
+      rightHdr.appendChild(makeElement('button', {
+        style: { padding: '4px 9px', borderRadius: '6px', cursor: 'pointer', fontWeight: '800', fontSize: '11px', border: '1px solid #38bdf8', background: '#0c4a6e', color: '#e0f2fe' },
+        onclick: (e) => {
+          e.stopPropagation();
+          NodeShellsDocEmbedComponent.openExpandedModal('Open Clamshell Halves Studio', (modalBody) => {
+            NodeShellsClamshellPhotoComponent.render(modalBody, { _isExpanded: true, _modalHost: modalBody });
+          });
+        }
+      }, '⛶ Expand'));
+    }
+    header.append(titleEl, rightHdr);
+
+    const viewport = makeElement('div', {
+      style: {
+        width: '100%',
+        height: isExpanded ? 'auto' : '400px',
+        flex: isExpanded ? '1' : '0 0 auto',
+        minHeight: isExpanded ? '340px' : '400px',
+        position: 'relative',
+        background: '#f1f5f9'
+      }
+    });
+
+    const bar = makeElement('div', {
+      style: {
+        display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px',
+        padding: '9px 14px', background: 'rgba(13, 17, 23, 0.96)', borderTop: '1px solid rgba(255,255,255,0.1)', fontSize: '11px'
+      }
+    });
+
+    card.append(header, viewport, bar);
+    container.appendChild(card);
+
+    const inst = { app: null, view3d: null, root: null, disposed: false, resizeObs: null };
+    const dispose = () => {
+      if (inst.disposed) return;
+      inst.disposed = true;
+      if (inst.resizeObs) { try { inst.resizeObs.disconnect(); } catch (e) {} }
+      if (inst.view3d && inst.view3d.destroy) { try { inst.view3d.destroy(); } catch (e) {} }
+      if (inst.root && typeof TrussRenderer !== 'undefined') { try { TrussRenderer.disposeGroup(inst.root); } catch (e) {} }
+      if (inst.app && inst.app.destroy) { try { inst.app.destroy(); } catch (e) {} }
+    };
+
+    if (opts._modalHost) {
+      opts._modalHost._modalCleanups = opts._modalHost._modalCleanups || [];
+      opts._modalHost._modalCleanups.push(dispose);
+    } else if (globalThis._activeDocumentReader) {
+      globalThis._activeDocumentReader._pageCleanups = globalThis._activeDocumentReader._pageCleanups || [];
+      globalThis._activeDocumentReader._pageCleanups.push(dispose);
+    }
+
+    if (typeof ThreeDKit === 'undefined' || typeof ShellGenerator === 'undefined' || typeof TrussModel === 'undefined') return;
+
+    try {
+      inst.app = await ThreeDKit.mountInto(viewport, {
+        cameraPos: { x: 0, y: 0.32, z: 0.24 },
+        preserveDrawingBuffer: true
+      });
+      if (inst.disposed) { dispose(); return; }
+      if (typeof View3DKit !== 'undefined') inst.view3d = await View3DKit.attach(inst.app);
+
+      const THREE = inst.app.THREE;
+      // Clean planar 4-way joint (3 main struts nearly in YZ plane + 1 top strut) so halves lay cleanly flat!
+      const P = { id: 0, x: 0, y: 0.25, z: 0 };
+      const dirs = [
+        new THREE.Vector3(0.06, -0.35, 0.93).normalize(),
+        new THREE.Vector3(-0.08, -0.38, -0.92).normalize(),
+        new THREE.Vector3(0.18, 0.94, 0.28).normalize(),
+        new THREE.Vector3(-0.78, -0.32, 0.54).normalize()
+      ];
+      const arm = 0.22;
+      const nodes = [P, ...dirs.map((d, i) => ({ id: i + 1, x: P.x + d.x * arm, y: P.y + d.y * arm, z: P.z + d.z * arm }))];
+      const profs = ['2x2', '1x3', '1x2', 'lath'];
+      const struts = dirs.map((_, i) => ({ id: i, a: 0, b: i + 1, profileId: profs[i], roll: 0, customW: null, customH: null, priorityBias: 0 }));
+      const model = new TrussModel({ seed: 777, mode: 'single', nodes, struts, margin: 0.003 });
+
+      const cutRes = typeof StrutCutter !== 'undefined' ? StrutCutter.computeAllCuts(model, {
+        gap: 0.0014, angleMode: 'arbitrary', maxCutsPolicy: 'unlimited', tightenGaps: true, bluntTips: true, hubMode: 'shell-first'
+      }) : { items: [] };
+      const cutMap = new Map();
+      for (const it of (cutRes.items || [])) cutMap.set(it.strut.id, it);
+
+      const sh = ShellGenerator.generateNodeShell(THREE, model, 0, {
+        wallThickness: 0.0020,
+        epoxyJacket: 0.0085,
+        hubFlare: 0.36,
+        sleeveLen: 0.052,
+        sleeveCollar: 0.003,
+        blendR: 0.012,
+        hubMode: 'shell-first',
+        resolution: 64,
+        skipEpoxy: true,
+        cutItemsById: cutMap
+      });
+
+      const { leftGeo, rightGeo } = NodeShellsClamshellPhotoComponent._splitGeoAlongX(THREE, sh.shellGeo, P.x);
+      sh.shellGeo?.dispose();
+
+      inst.root = new THREE.Group();
+      const MatPhys = THREE.MeshPhysicalMaterial || THREE.MeshStandardMaterial;
+      const shellMat = new MatPhys({
+        color: 0xe11d48, roughness: 0.24, metalness: 0.02, clearcoat: 0.65, clearcoatRoughness: 0.14, side: THREE.DoubleSide
+      });
+      const ribMat = new MatPhys({
+        color: 0xf43f5e, roughness: 0.32, metalness: 0.0, side: THREE.DoubleSide
+      });
+      const channelHintMat = new MatPhys({
+        color: 0xf59e0b, emissive: 0x78350f, emissiveIntensity: 0.18, roughness: 0.15, transparent: true, opacity: 0.35
+      });
+
+      const buildHalfAssembly = (geo, isLeft) => {
+        const halfRoot = new THREE.Group();
+        const pivot = new THREE.Group();
+        // Rotate Left Half (+90° around Z) and Right Half (-90° around Z) so both cut interiors face UP (+Y)!
+        pivot.rotation.z = isLeft ? Math.PI * 0.5 : -Math.PI * 0.5;
+        const inner = new THREE.Group();
+        inner.position.set(-P.x, -P.y, -P.z);
+
+        const m = new THREE.Mesh(geo, shellMat);
+        m.castShadow = true; m.receiveShadow = true;
+        inner.add(m);
+
+        // Add visible internal standoff positioning ribs & channel troughs inside each sleeve!
+        for (const s of model.struts) {
+          const ribGeo = new THREE.BoxGeometry(s.w * 0.22, 0.0045, 0.003);
+          for (const rz of [0.024, 0.042]) {
+            const sideSign = isLeft ? -1 : 1;
+            const rPos = new THREE.Vector3(
+              P.x + s.dir.x * rz + s.frame.ux.x * sideSign * (s.w * 0.42),
+              P.y + s.dir.y * rz + s.frame.ux.y * sideSign * (s.w * 0.42),
+              P.z + s.dir.z * rz + s.frame.ux.z * sideSign * (s.w * 0.42)
+            );
+            const rMesh = new THREE.Mesh(ribGeo, ribMat);
+            rMesh.position.copy(rPos);
+            const basis = new THREE.Matrix4().makeBasis(
+              new THREE.Vector3(s.frame.ux.x, s.frame.ux.y, s.frame.ux.z),
+              new THREE.Vector3(s.frame.uy.x, s.frame.uy.y, s.frame.uy.z),
+              new THREE.Vector3(s.frame.uz.x, s.frame.uz.y, s.frame.uz.z)
+            );
+            rMesh.quaternion.setFromRotationMatrix(basis);
+            inner.add(rMesh);
+          }
+        }
+
+        // Seated cut sticks group inside this open clamshell half
+        const sticksGrp = new THREE.Group();
+        if (typeof CinemaProps !== 'undefined' && CinemaProps.buildFingerJointGroup) {
+          const fj = CinemaProps.buildFingerJointGroup(THREE, model, { nodeIdx: 0, stubLen: 0.14, woodPreset: 'walnut', woodLightness: 1.32 });
+          sticksGrp.add(fj);
+        }
+        inner.add(sticksGrp);
+
+        // Subtle liquid-channel floor hint disk inside central cavity
+        const pool = new THREE.Mesh(new THREE.SphereGeometry(0.014, 16, 12), channelHintMat);
+        pool.position.set(P.x + (isLeft ? -0.004 : 0.004), P.y, P.z);
+        pool.scale.set(0.5, 1.0, 1.0);
+        inner.add(pool);
+
+        pivot.add(inner);
+        halfRoot.add(pivot);
+        halfRoot.position.set(isLeft ? -0.105 : 0.105, 0.055, 0);
+        halfRoot.userData.sticksGrp = sticksGrp;
+        halfRoot.userData.pool = pool;
+        return halfRoot;
+      };
+
+      const halfLeft = buildHalfAssembly(leftGeo, true);
+      const halfRight = buildHalfAssembly(rightGeo, false);
+      inst.root.add(halfLeft, halfRight);
+      inst.app.scene.add(inst.root);
+
+      let stickMode = 'split'; // 'empty' | 'split' | 'both'
+      let bgMode = 'light';    // 'light' | 'dark'
+
+      const applyStudioState = () => {
+        halfLeft.userData.sticksGrp.visible = stickMode === 'split' || stickMode === 'both';
+        halfRight.userData.sticksGrp.visible = stickMode === 'both';
+        const isLight = bgMode === 'light';
+        inst.app.scene.background = new THREE.Color(isLight ? 0xf1f5f9 : 0x090d14);
+        if (inst.app.scene.fog) inst.app.scene.fog.color.setHex(isLight ? 0xf1f5f9 : 0x090d14);
+      };
+
+      const setCamAngle = (shot) => {
+        const ctrl = inst.app.controls;
+        const cam = inst.app.camera;
+        const tgt = new THREE.Vector3(0, 0.055, 0);
+        ctrl.target.copy(tgt);
+        if (shot === 'top') cam.position.set(0, 0.44, 0.02);
+        else if (shot === 'close') cam.position.set(0.06, 0.19, 0.18);
+        else cam.position.set(0.02, 0.28, 0.28);
+        cam.lookAt(tgt);
+        ctrl.update();
+      };
+
+      const mkBtn = (txt, fn) => makeElement('button', {
+        style: { padding: '4px 9px', borderRadius: '6px', border: '1px solid #30363d', background: '#161b22', color: '#e2e8f0', cursor: 'pointer', fontSize: '11px', fontWeight: '700' },
+        onclick: fn
+      }, txt);
+
+      bar.append(
+        mkBtn('🫧 Empty Shells', () => { stickMode = 'empty'; applyStudioState(); }),
+        mkBtn('🌗 1 With Sticks + 1 Empty', () => { stickMode = 'split'; applyStudioState(); }),
+        mkBtn('🪵 Both With Sticks', () => { stickMode = 'both'; applyStudioState(); }),
+        mkBtn('📷 3/4 View', () => setCamAngle('threequarter')),
+        mkBtn('📐 Top Flat-Lay', () => setCamAngle('top')),
+        mkBtn('🔍 Close Cavity', () => setCamAngle('close')),
+        mkBtn('🌗 Light / Dark BG', () => { bgMode = bgMode === 'light' ? 'dark' : 'light'; applyStudioState(); }),
+        (() => {
+          const b = mkBtn('📸 Download Clean Studio PNG', () => {
+            const renderer = inst.app.renderer;
+            const prevW = renderer.domElement.width, prevH = renderer.domElement.height;
+            renderer.setSize(1600, 900, false);
+            inst.app.camera.aspect = 1600 / 900;
+            inst.app.camera.updateProjectionMatrix();
+            renderer.render(inst.app.scene, inst.app.camera);
+            const url = renderer.domElement.toDataURL('image/png');
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `NodeShells_OpenClamshell_${stickMode}_${bgMode}.png`;
+            document.body.appendChild(a); a.click();
+            setTimeout(() => document.body.removeChild(a), 300);
+            const vw = Math.max(100, viewport.clientWidth), vh = Math.max(100, viewport.clientHeight);
+            renderer.setSize(vw, vh, false);
+            inst.app.camera.aspect = vw / vh;
+            inst.app.camera.updateProjectionMatrix();
+          });
+          b.style.borderColor = '#3fb950'; b.style.background = '#0d2818'; b.style.color = '#7ee787';
+          return b;
+        })()
+      );
+
+      if (typeof ResizeObserver !== 'undefined') {
+        inst.resizeObs = new ResizeObserver(() => {
+          if (!inst.app?.renderer || !inst.app?.camera || inst.disposed) return;
+          const w = viewport.clientWidth, h = viewport.clientHeight;
+          if (w > 10 && h > 10) {
+            inst.app.camera.aspect = w / h;
+            inst.app.camera.updateProjectionMatrix();
+            inst.app.renderer.setSize(w, h);
+          }
+        });
+        inst.resizeObs.observe(viewport);
+      }
+
+      applyStudioState();
+      setCamAngle('threequarter');
+    } catch (e) {
+      console.error('ClamshellPhotoComponent error:', e);
+    }
+  }
+}
+
+class NodeShellsMediaComponent {
+  static async render(container, opts = {}) {
+    if (!container) return;
+    const isExpanded = !!opts._isExpanded;
     container.innerHTML = '';
 
     const wrap = makeElement('div', {
@@ -812,6 +1079,8 @@ class NodeShellsMediaComponent {
         flexDirection: 'column',
         gap: '16px',
         width: '100%',
+        height: isExpanded ? '100%' : 'auto',
+        padding: isExpanded ? '14px' : '0',
         fontFamily: 'var(--dr-font-sans, system-ui, sans-serif)'
       }
     });
@@ -825,17 +1094,34 @@ class NodeShellsMediaComponent {
         padding: '14px 16px',
         display: 'flex',
         flexDirection: 'column',
+        flex: isExpanded ? '1' : '0 0 auto',
         gap: '10px'
       }
     });
 
+    const hdrRow = makeElement('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } });
     const cTitle = makeElement('div', { style: { fontSize: '0.95rem', fontWeight: '800', color: 'var(--dr-accent)' } }, '🎞️ Morph Studio Cached Reels, Stage Snapshots & Video Hub');
+    hdrRow.appendChild(cTitle);
+    if (!isExpanded) {
+      hdrRow.appendChild(makeElement('button', {
+        className: 'dr-nav-btn',
+        style: { borderColor: '#38bdf8', background: '#0c4a6e', color: '#e0f2fe', padding: '4px 10px', fontSize: '11px' },
+        onclick: (e) => {
+          e.stopPropagation();
+          NodeShellsDocEmbedComponent.openExpandedModal('NodeShells Video & Media Player', (modalBody) => {
+            NodeShellsMediaComponent.render(modalBody, { _isExpanded: true, _modalHost: modalBody });
+          });
+        }
+      }, '⛶ Expand'));
+    }
+
     const cStatus = makeElement('div', { style: { fontSize: '0.8rem', color: 'var(--dr-muted)' } }, 'Checking browser CinemaDiskCache for rendered chapters…');
     const cBtns = makeElement('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px' } });
     const playerBox = makeElement('div', {
       style: {
         width: '100%',
-        minHeight: '220px',
+        minHeight: isExpanded ? '340px' : '220px',
+        flex: isExpanded ? '1' : '0 0 auto',
         borderRadius: '8px',
         background: '#070a10',
         border: '1px dashed var(--dr-border-strong)',
@@ -858,7 +1144,10 @@ class NodeShellsMediaComponent {
       if (activeUrl) { try { URL.revokeObjectURL(activeUrl); } catch (e) {} activeUrl = null; }
     };
 
-    if (globalThis._activeDocumentReader) {
+    if (opts._modalHost) {
+      opts._modalHost._modalCleanups = opts._modalHost._modalCleanups || [];
+      opts._modalHost._modalCleanups.push(stopLoop);
+    } else if (globalThis._activeDocumentReader) {
       globalThis._activeDocumentReader._pageCleanups = globalThis._activeDocumentReader._pageCleanups || [];
       globalThis._activeDocumentReader._pageCleanups.push(stopLoop);
     }
@@ -870,13 +1159,13 @@ class NodeShellsMediaComponent {
       const canvas = makeElement('canvas', {
         width: clip.width || 1280,
         height: clip.height || 720,
-        style: { width: '100%', maxHeight: '420px', objectFit: 'contain', borderRadius: '6px' }
+        style: { width: '100%', maxHeight: isExpanded ? '100%' : '420px', objectFit: 'contain', borderRadius: '6px' }
       });
       playerBox.appendChild(canvas);
       const ctx = canvas.getContext('2d');
       let idx = 0;
       let lastTs = performance.now();
-      const fps = clip.fps || 24;
+      const fps = clip.fps || 30;
       const tick = (now) => {
         if (!canvas.isConnected) return;
         const dt = (now - lastTs) / 1000;
@@ -902,12 +1191,12 @@ class NodeShellsMediaComponent {
       if (file.type.startsWith('video/')) {
         playerBox.appendChild(makeElement('video', {
           src: activeUrl, controls: true, autoplay: true, loop: true, playsinline: true,
-          style: { width: '100%', maxHeight: '440px', borderRadius: '6px', background: '#000' }
+          style: { width: '100%', maxHeight: isExpanded ? '100%' : '440px', borderRadius: '6px', background: '#000' }
         }));
       } else if (file.type.startsWith('image/')) {
         playerBox.appendChild(makeElement('img', {
           src: activeUrl, alt: file.name,
-          style: { maxWidth: '100%', maxHeight: '440px', borderRadius: '6px', objectFit: 'contain' }
+          style: { maxWidth: '100%', maxHeight: isExpanded ? '100%' : '440px', borderRadius: '6px', objectFit: 'contain' }
         }));
       }
     };
@@ -941,7 +1230,7 @@ class NodeShellsMediaComponent {
         playerBox.innerHTML = '';
         const img = makeElement('img', {
           src: dataUrl, alt: 'Live 3D Stage Snapshot',
-          style: { maxWidth: '100%', maxHeight: '440px', borderRadius: '6px', objectFit: 'contain', cursor: 'zoom-in' },
+          style: { maxWidth: '100%', maxHeight: isExpanded ? '100%' : '440px', borderRadius: '6px', objectFit: 'contain', cursor: 'zoom-in' },
           onclick: () => globalThis._activeDocumentReader?.showLightbox?.(dataUrl, 'NodeShells Live 3D Stage Still')
         });
         playerBox.appendChild(img);
@@ -982,13 +1271,13 @@ class NodeShellsMediaComponent {
         const ns = globalThis._activeNodeShells;
         if (ns?.morphStudio) ns.morphStudio.openConfigDialog();
       }
-    }, '🎬 Open Morph Studio');
+    }, '🎥 Video Maker');
 
     const toolsRow = makeElement('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' } }, [
       fileInput, pickFileBtn, snapStageBtn, openMorphBtn, ytInput, ytBtn
     ]);
 
-    cinemaCard.append(cTitle, cStatus, cBtns, playerBox, toolsRow);
+    cinemaCard.append(hdrRow, cStatus, cBtns, playerBox, toolsRow);
     wrap.appendChild(cinemaCard);
 
     if (typeof CinemaDiskCache !== 'undefined') {
@@ -996,7 +1285,7 @@ class NodeShellsMediaComponent {
         const dc = new CinemaDiskCache();
         const clips = await dc.loadAllFromDB();
         if (clips && clips.length) {
-          cStatus.textContent = `${clips.length} cached Morph Studio chapter(s) found in browser storage — click to play:`;
+          cStatus.textContent = `${clips.length} cached Morph Studio chapter(s) found — click to play (or click ⛶ Expand):`;
           clips.forEach((clip, idx) => {
             const btn = makeElement('button', {
               className: 'dr-nav-btn',
@@ -1006,41 +1295,44 @@ class NodeShellsMediaComponent {
             if (idx === 0) playClipFrames(clip);
           });
         } else {
-          cStatus.textContent = 'No cached Morph Studio reels yet — snap a Stage still, drop a .webm/.mp4, or render in 🎞️ Morph Studio.';
+          cStatus.textContent = 'No cached Video Maker reels yet — snap a Stage still, drop a .webm/.mp4, or render in 🎥 Video Maker.';
         }
       } catch (e) {
         cStatus.textContent = 'Drop any exported .webm / .mp4 / image below or paste a YouTube link.';
       }
     }
 
-    const spaProj = globalThis._lunoSpaHostContext?.activeProject || null;
-    const pngPath = spaProj ? `../${spaProj}/5771b19d-4837-4825-8363-2f7823e5dca8.png` : './5771b19d-4837-4825-8363-2f7823e5dca8.png';
-    const figCard = makeElement('div', {
-      style: {
-        borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--dr-border)',
-        background: 'var(--dr-card-bg)', cursor: 'zoom-in'
-      },
-      onclick: () => {
-        if (globalThis._activeDocumentReader?.showLightbox) {
-          globalThis._activeDocumentReader.showLightbox(pngPath, 'NodeShells Concept Render');
+    if (!isExpanded) {
+      const spaProj = globalThis._lunoSpaHostContext?.activeProject || null;
+      const pngPath = spaProj ? `../${spaProj}/5771b19d-4837-4825-8363-2f7823e5dca8.png` : './5771b19d-4837-4825-8363-2f7823e5dca8.png';
+      const figCard = makeElement('div', {
+        style: {
+          borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--dr-border)',
+          background: 'var(--dr-card-bg)', cursor: 'zoom-in'
+        },
+        onclick: () => {
+          if (globalThis._activeDocumentReader?.showLightbox) {
+            globalThis._activeDocumentReader.showLightbox(pngPath, 'NodeShells Concept Render');
+          }
         }
-      }
-    }, [
-      makeElement('img', {
-        src: pngPath, alt: 'NodeShells Concept Render', loading: 'lazy',
-        style: { width: '100%', maxHeight: '380px', objectFit: 'contain', display: 'block', background: '#070a10' },
-        onerror: (e) => { e.target.parentElement.style.display = 'none'; }
-      }),
-      makeElement('div', { style: { padding: '10px 14px', fontSize: '0.82rem', color: 'var(--dr-text-subtle)' } },
-        'Captured NodeShells Artwork (click to zoom) — drop additional stills into NodeShells/images/ to showcase them across chapters.'
-      )
-    ]);
-    wrap.appendChild(figCard);
+      }, [
+        makeElement('img', {
+          src: pngPath, alt: 'NodeShells Concept Render', loading: 'lazy',
+          style: { width: '100%', maxHeight: '380px', objectFit: 'contain', display: 'block', background: '#070a10' },
+          onerror: (e) => { e.target.parentElement.style.display = 'none'; }
+        }),
+        makeElement('div', { style: { padding: '10px 14px', fontSize: '0.82rem', color: 'var(--dr-text-subtle)' } },
+          'Captured NodeShells Artwork (click to zoom) — drop additional stills into NodeShells/images/ to showcase them across chapters.'
+        )
+      ]);
+      wrap.appendChild(figCard);
+    }
   }
 }
 
 globalThis.NodeShellsDocEmbedComponent = NodeShellsDocEmbedComponent;
+globalThis.NodeShellsClamshellPhotoComponent = NodeShellsClamshellPhotoComponent;
 globalThis.NodeShellsMediaComponent = NodeShellsMediaComponent;
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { NodeShellsDocEmbedComponent, NodeShellsMediaComponent };
+  module.exports = { NodeShellsDocEmbedComponent, NodeShellsClamshellPhotoComponent, NodeShellsMediaComponent };
 }

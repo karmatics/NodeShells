@@ -336,8 +336,18 @@ class DemoDirector {
 
     this._dowelStrutItems = [];
     for (const s of ns.model.struts) {
-      const dowelGeo = CinemaProps.buildSuperellipseStrutGeo(THREE, s, 1.0);
-      const boardGeo = CinemaProps.buildSuperellipseStrutGeo(THREE, s, 0.0);
+      const pA = ns.model.nodes[s.a], pB = ns.model.nodes[s.b];
+      const midX = (s.startPt.x + s.endPt.x) * 0.5;
+      const midY = (s.startPt.y + s.endPt.y) * 0.5;
+      const midZ = (s.startPt.z + s.endPt.z) * 0.5;
+      const uz = s.frame.uz;
+      const zNodeA = (pA.x - midX) * uz.x + (pA.y - midY) * uz.y + (pA.z - midZ) * uz.z;
+      const zNodeB = (pB.x - midX) * uz.x + (pB.y - midY) * uz.y + (pB.z - midZ) * uz.z;
+      const zLo = Math.min(zNodeA, zNodeB);
+      const zHi = Math.max(zNodeA, zNodeB);
+
+      const dowelGeo = CinemaProps.buildSuperellipseStrutGeo(THREE, s, 1.0, zLo, zHi);
+      const boardGeo = CinemaProps.buildSuperellipseStrutGeo(THREE, s, 0.0, zLo - 0.004, zHi + 0.004);
       const dPos = new Float32Array(dowelGeo.getAttribute('position').array);
       const dNrm = new Float32Array(dowelGeo.getAttribute('normal').array);
       const bPos = new Float32Array(boardGeo.getAttribute('position').array);
@@ -360,7 +370,6 @@ class DemoDirector {
       this._dowelStrutItems.push({ mesh: m, geo: morphGeo, mat, dPos, dNrm, bPos, bNrm });
     }
 
-    // Compact balls: <= 2x dowel diameter (dowel ~18mm -> ball diam ~33mm -> radius 0.0165m!)
     this._compactBallMat = typeof CinemaFX !== 'undefined' && CinemaFX.createRichGlossMaterial
       ? CinemaFX.createRichGlossMaterial(THREE, { color: '#c4121f' })
       : new THREE.MeshStandardMaterial({ color: 0xc4121f, roughness: 0.18 });
@@ -376,7 +385,6 @@ class DemoDirector {
       this._compactBalls.push(bm);
     }
   }
-
   _buildSawCutProps(heroIdx) {
     const ns = this.owner;
     const THREE = ns.app.THREE;
@@ -499,27 +507,25 @@ class DemoDirector {
   _evalSawCutPose(THREE, ch, localPhase) {
     const pDir = ch.plungeDir || ch.sweepDir;
     const sTan = ch.sweepTan || ch.sweepDir;
-    const waitD = ch.waitDist || 0.11;
+    const waitD = ch.waitDist || 0.115;
     const cutD = ch.cutCenterDist || 0.036;
     const sweepAmp = Math.min(0.022, (ch.halfCross || 0.014) * 0.65);
 
     const pos = ch.centroidWorld.clone().addScaledVector(ch.cutNormal, 0.0012);
     if (localPhase < 0.68) {
-      // Plunge & sweep ALL THE WAY across the cut face cleanly
       const pU = this._smoother(localPhase / 0.68);
-      const dist = waitD * 0.82 + (cutD - waitD * 0.82) * Math.sin(pU * Math.PI * 0.52);
+      const dist = waitD * 0.88 + (cutD - waitD * 0.88) * Math.sin(pU * Math.PI * 0.52);
       const tanOff = (-1 + 2 * pU) * sweepAmp;
       pos.addScaledVector(pDir, dist).addScaledVector(sTan, tanOff);
     } else {
-      // Smoothly pull out past wood edge
+      // Retract WELL CLEAR outside the wood before arcing to next cut!
       const rU = this._smoother((localPhase - 0.68) / 0.32);
-      const dist = cutD + (waitD * 0.72 - cutD) * rU;
-      pos.addScaledVector(pDir, dist).addScaledVector(sTan, sweepAmp * (1 - rU * 0.5));
+      const dist = cutD + (waitD * 0.96 - cutD) * rU;
+      pos.addScaledVector(pDir, dist).addScaledVector(sTan, sweepAmp * (1 - rU * 0.4));
     }
     const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), ch.cutNormal);
     return { pos, quat };
   }
-
   _buildClamshellHalves(heroIdx) {
     const ns = this.owner;
     const THREE = ns.app.THREE;
@@ -1696,8 +1702,7 @@ class DemoDirector {
     const isInject = beat.id === 'inject';
     const isTree = beat.id === 'tree';
 
-    // Beat 1: Distant Dowel & Compact Ball (<2x diam) -> Mixed Lumber & Sculpted Tree
-    const lumberBlend = isBare ? this._seg(localU, 0.36, 0.78) : 1.0;
+    const lumberBlend = isBare ? this._seg(localU, 0.42, 0.80) : 1.0;
     const showDowelRig = isBare && !!layers.wood;
     if (this._dowelMorphGroup) {
       this._dowelMorphGroup.visible = showDowelRig;
@@ -1720,10 +1725,10 @@ class DemoDirector {
           pAttr.needsUpdate = true;
           nAttr.needsUpdate = true;
         }
-        const ballFade = 1.0 - this._seg(localU, 0.60, 0.86);
+        const ballFade = 1.0 - this._seg(localU, 0.62, 0.88);
         for (const bm of this._compactBalls) {
           bm.visible = ballFade > 0.02 && !!layers.shell;
-          bm.scale.setScalar(0.95 + 0.35 * lumberBlend);
+          bm.scale.setScalar(0.96 + 0.36 * lumberBlend);
         }
         if (this._compactBallMat) {
           this._compactBallMat.opacity = ballFade;
@@ -1732,7 +1737,6 @@ class DemoDirector {
       }
     }
 
-    // Beat 2: Continuous full-through CNC saw sweep with smooth 3D travel between cuts (NO teleporting!)
     let sawZoomBlend = 0.0;
     if (this._sawGroup) {
       this._sawGroup.visible = isSaw;
@@ -1763,7 +1767,7 @@ class DemoDirector {
           const ch = focusChunks[k];
           const cStart = cutWinStart + k * cutSlot;
           const cEnd = cStart + cutSlot;
-          const sliceAt = cStart + cutSlot * 0.64;
+          const sliceAt = cStart + cutSlot * (k > 0 ? 0.68 : 0.64);
 
           if (localU < sliceAt) {
             ch.mesh.position.copy(ch.basePos);
@@ -1787,15 +1791,22 @@ class DemoDirector {
           if (activeIdx >= 0 && localU < 0.81) {
             this._sawBlade.visible = true;
             const curCh = focusChunks[activeIdx];
-            if (activeIdx > 0 && activeCutPhase < 0.18) {
-              // Smoothly travel through 3D space from previous cut exit to current cut entry (zero teleport!)
+            if (activeIdx > 0 && activeCutPhase < 0.24) {
+              // Smooth open-air parabolic arc around the free beam tip — NEVER crosses through solid wood!
               const prevExit = this._evalSawCutPose(THREE, focusChunks[activeIdx - 1], 1.0);
               const nextEntry = this._evalSawCutPose(THREE, curCh, 0.0);
-              const trU = this._smoother(activeCutPhase / 0.18);
-              this._sawBlade.position.lerpVectors(prevExit.pos, nextEntry.pos, trU);
+              const trU = this._smoother(activeCutPhase / 0.24);
+              const arc = Math.sin(trU * Math.PI);
+              const clearRad = prevExit.pos.clone().add(nextEntry.pos).multiplyScalar(0.5)
+                .sub(this._heroTightCenter || this._heroPos);
+              if (clearRad.lengthSq() < 1e-4) clearRad.set(0, 1, 0);
+              clearRad.normalize();
+              this._sawBlade.position.lerpVectors(prevExit.pos, nextEntry.pos, trU)
+                .addScaledVector(clearRad, arc * 0.065)
+                .addScaledVector(curCh.outDir, -arc * 0.055);
               this._sawBlade.quaternion.copy(prevExit.quat).slerp(nextEntry.quat, trU);
             } else {
-              const cutPhase = activeIdx > 0 ? (activeCutPhase - 0.18) / 0.82 : activeCutPhase;
+              const cutPhase = activeIdx > 0 ? (activeCutPhase - 0.24) / 0.76 : activeCutPhase;
               const pose = this._evalSawCutPose(THREE, curCh, this._clamp01(cutPhase));
               this._sawBlade.position.copy(pose.pos);
               this._sawBlade.quaternion.copy(pose.quat);
@@ -1808,13 +1819,12 @@ class DemoDirector {
 
         if (this._subEl) {
           if (localU < 0.08) this._subEl.textContent = 'Isolating one raw square board for compound-miter shaping…';
-          else if (localU < 0.81) this._subEl.textContent = '68mm blade sweeps ALL the way through -> off-cut drops -> saw glides smoothly to the next cut!';
+          else if (localU < 0.81) this._subEl.textContent = '68mm blade slices cleanly through -> wedge drops -> blade arcs around the tip to the next cut!';
           else this._subEl.textContent = 'Newly mitered beams slide together and nest cleanly like puzzle pieces!';
         }
       }
     }
 
-    // Beat 3: 60fps ShrinkWrap morph + Finger-Joints + 50% Neutral-Density Smoky Glass + Blue/Yellow Glow!
     const useFingerInMorph = isMorph && localU >= 0.42 && localU <= 0.90;
     const isSmokyPhase = isMorph && localU >= 0.46 && localU < 0.68;
     const isBlueAmberPhase = isMorph && localU >= 0.68 && localU < 0.88;
@@ -1873,8 +1883,8 @@ class DemoDirector {
 
     if (isMorph && this._titleEl && this._subEl) {
       if (localU < 0.46) {
-        this._titleEl.textContent = 'Sphere → Back-Hugging Sculpted Form-Shell';
-        this._subEl.textContent = '60fps continuous topology morph hugs the back of converging timber tightly with zero epoxy waste.';
+        this._titleEl.textContent = 'Sphere → Sculpted Form-Shell';
+        this._subEl.textContent = '60fps continuous topology morph wraps smoothly around every timber beam!';
       } else if (isSmokyPhase) {
         this._titleEl.textContent = '50% Neutral-Density Smoky Glass + Finger-Joints Inside';
         this._subEl.textContent = 'Sunglasses-tint transparent epoxy reveals interlocking saw-cut finger teeth & kerfs inside!';
@@ -1887,7 +1897,6 @@ class DemoDirector {
       }
     }
 
-    // Beat 4: Two Clamshell Halves snap together FIRST in empty space, THEN wood slides cleanly into sockets!
     let halvesExplode = 0;
     if (this._clamshellGroup) {
       this._clamshellGroup.visible = isHalves && !!layers.shell;
@@ -1943,10 +1952,10 @@ class DemoDirector {
     const treeNixie = isTree ? this._seg(localU, 0.62, 0.90) : 0;
     for (const entry of this._otherShellEntries) {
       if (!entry.obj) continue;
-      if ((isTree && layers.others) || (isBare && localU > 0.62 && layers.shell)) {
+      if ((isTree && layers.others) || (isBare && localU > 0.64 && layers.shell)) {
         entry.obj.visible = layers.shell;
         entry.obj.material = entry.mat;
-        const bareFade = isBare ? this._seg(localU, 0.62, 0.92) : 1.0;
+        const bareFade = isBare ? this._seg(localU, 0.64, 0.92) : 1.0;
         const twinkle = 0.72 + 0.28 * Math.sin(t * 4.5 + entry.idx * 1.1);
         const lit = this._clamp01((treeIgnite * 1.35 - entry.hNorm * 0.35)) * twinkle;
         const cShift = (entry.idx * 0.17 + localU * 0.42) % 1;
@@ -2107,7 +2116,6 @@ class DemoDirector {
       const desiredTgt = hp.clone();
 
       if (isBare) {
-        // Distant wide orbit around the whole Dowel & Compact Ball -> Lumber & Tree assembly, gliding inward at the end
         const ang = -0.3 + localU * 1.65;
         const zoomIn = this._seg(localU, 0.78, 0.99);
         const viewDir = this._frontDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).normalize();
@@ -2173,7 +2181,6 @@ class DemoDirector {
       this._spinBtn.classList.toggle('active', ms === 'spin');
     }
   }
-
   destroy() { this.stop(); }
 
   _blendCameraSpherical(THREE, camera, controls, fromPos, fromTgt, toPos, toTgt, blend, safeCenter, minSafeR, logRadius = false) {

@@ -214,6 +214,15 @@ class NodeShellsMaterialsDocs {
         ]
       },
       {
+        section: 'clamshell_photobooth',
+        partLabel: 'Chapter 2 • Open Clamshell Studio',
+        title: 'Open Clamshell Halves (With & Without Sticks) + Channel Photo Export',
+        blocks: [
+          { id: 'p_clamshell_intro', type: 'p' },
+          { id: 'embed_clamshell_photo', type: 'component', component: 'NodeShellsClamshellPhotoComponent' }
+        ]
+      },
+      {
         section: 'ribs_and_lego',
         partLabel: 'Chapter 2 • Internal Channels & Hybrids',
         title: 'Internal Flow Ribs, Finger-Joint Shear Keys & Lego Adapters',
@@ -224,7 +233,6 @@ class NodeShellsMaterialsDocs {
       }
     ];
   }
-
   static p_separation() {
     return [
       'Each 3D-printed shell is thin-walled and 90% air—exported as 1, 2, or 3 snap-together halves that hold boards loosely in alignment while the injected structural core cures.'
@@ -253,6 +261,12 @@ class NodeShellsMaterialsDocs {
   static sidebar_lego_hybrid() {
     return [
       '• Print a Lego stud or Technic axle socket on any hub port and back it with injected plaster or epoxy for zero-play rigidity while linking arbitrary 3D stick angles straight to Lego motors and gears.'
+    ];
+  }
+
+  static p_clamshell_intro() {
+    return [
+      '**Open Clamshell Studio Generator:** View both clamshell halves lying open side-by-side (empty or with mitered/finger-jointed sticks seated inside) and download a clean 1600×900 studio PNG ready for AI image-generator liquid-channel simulation.'
     ];
   }
 }
